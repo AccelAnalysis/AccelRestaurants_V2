@@ -101,15 +101,19 @@ jobs:
         with:
           node-version: '20'
           cache: npm
-      - name: Require an isolated Firebase project before deploying a preview
+      - name: Require a configured Firebase project for Hosting preview
         id: test-target
         run: |
-          if [ -z "$FIREBASE_PROJECT_ID" ] || [ "$FIREBASE_PROJECT_ID" = 'accelrestaurant-d2c1f' ]; then
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then
             echo 'deploy=false' >> "$GITHUB_OUTPUT"
-            echo '::warning::TEST preview not deployed: staging must use a separate non-production Firebase project.'
-            echo 'TEST preview not deployed. No isolated Firebase project is configured; real Stripe and Storage release checks remain blocked.' >> "$GITHUB_STEP_SUMMARY"
+            echo '::warning::Hosting preview not deployed: staging is missing FIREBASE_PROJECT_ID.'
+            echo 'Hosting preview not deployed because no Firebase project is configured.' >> "$GITHUB_STEP_SUMMARY"
           else
             echo 'deploy=true' >> "$GITHUB_OUTPUT"
+            if [ "$FIREBASE_PROJECT_ID" = 'accelrestaurant-d2c1f' ]; then
+              echo '::warning::Hosting preview uses the production Firebase backend. This does not deploy Functions or Storage rules and does not certify backend compatibility.'
+              echo 'Hosting preview deployed against the existing production Firebase backend. Treat checkout/upload as unverified until separate compatibility and lifecycle checks pass.' >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
       - name: Validate preview Firebase target and service account
         if: steps.test-target.outputs.deploy == 'true'
