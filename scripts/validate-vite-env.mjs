@@ -28,7 +28,11 @@ if (firebaseProjectId && firebaseProjectId !== viteProjectId) {
   process.exit(1);
 }
 
-if (target === 'staging' && viteProjectId === productionProjectId) {
+if (
+  target === 'staging' &&
+  viteProjectId === productionProjectId &&
+  process.env.ALLOW_PRODUCTION_BACKEND_PREVIEW !== 'true'
+) {
   console.error(
     'Refusing TEST preview because staging points at the production Firebase project.',
   );

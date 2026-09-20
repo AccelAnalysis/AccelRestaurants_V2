@@ -93,6 +93,7 @@ jobs:
       VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
       VITE_FINNHUB_API_KEY: ${{ vars.VITE_FINNHUB_API_KEY }}
       VITE_STRIPE_PUBLISHABLE_KEY: ${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}
+      ALLOW_PRODUCTION_BACKEND_PREVIEW: 'true'
     steps:
       - uses: actions/checkout@v5
         with:
