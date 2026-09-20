@@ -53,7 +53,6 @@ export const OnboardingPage = () => {
     if (destination && (organization.industry || organization.isSetupComplete)) { navigate(destination, { replace: true }); return; }
     const requested = query.has('design') || query.has('content') || query.has('canceled') || saved.templateId || intent.templateId || intent.plan;
     if (userProfile?.platformRole === 'designer') { navigate('/designer', { replace: true }); return; }
-    if (userProfile?.platformRole === 'admin' && organization.isSetupComplete && !requested) { navigate('/super-admin', { replace: true }); return; }
     if (organization.isSetupComplete && !requested && !finishing.current) { navigate('/admin', { replace: true }); return; }
     setStep(organization.industry ? 3 : 2); setBusy(false);
   }, [user, organization, userProfile, location.search, navigate, intent.templateId, intent.plan]);

@@ -33,7 +33,7 @@ export const LoginPage = () => {
       }
       await signInWithEmailAndPassword(auth, email.trim(), password);
       const requested = params.get('redirect');
-      const safe = safeWorkspaceDestination(requested) || '/onboarding';
+      const safe = safeWorkspaceDestination(requested) || '/admin';
       navigate(safe, { replace: true });
     } catch (e) {
       const code = (e as { code?: string }).code;
