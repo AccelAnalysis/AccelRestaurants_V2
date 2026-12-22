@@ -2,6 +2,7 @@ import { useReducedMotion } from '../hooks/useMediaQuery';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useConfigStore } from '../store/useConfigStore';
+import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 import { 
   Monitor, 
   LayoutTemplate, 
@@ -300,7 +301,7 @@ export const LandingPage = () => {
           <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-4">
             <div>
               <h2 className="text-3xl md:text-4xl font-bold mb-4">Start with a template</h2>
-              <p className="text-text-muted text-lg">Don't start from a blank screen. Our designers have done the heavy lifting.</p>
+              <p className="text-text-muted text-lg">{DESIGN_SERVICES_ENABLED ? "Don't start from a blank screen. Our designers have done the heavy lifting." : "Don't start from a blank screen. Pick a ready-to-customize restaurant template and make it yours."}</p>
             </div>
             <button type="button" onClick={handleStartFree} className="text-primary hover:text-primary-hover font-bold flex items-center gap-2 group">
               Choose a template <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />

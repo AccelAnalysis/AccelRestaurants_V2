@@ -1,32 +1,36 @@
 import logo from '../../assets/logo.png';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Menu, Monitor, MapPin, LayoutDashboard, FileText, Presentation, Image, Palette, TrendingUp, Settings, HelpCircle } from 'lucide-react';
+import { Menu, Monitor, MapPin, LayoutDashboard, FileText, Presentation, Image, Palette, TrendingUp, Settings, HelpCircle, Shield } from 'lucide-react';
+import { DESIGN_SERVICES_ENABLED } from '../../lib/featureFlags';
+import { useAuthStore } from '../../store/useAuthStore';
 import { AccessibleDialog } from '../atoms/AccessibleDialog';
 import { ApplicationVolumeControl } from '../atoms/ApplicationVolumeControl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
-const groups = [
-  { title: 'Workspace', links: [
-    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/admin/screens', label: 'Screens', icon: Monitor },
-    { to: '/admin/locations', label: 'Locations', icon: MapPin },
-  ] },
-  { title: 'Content', links: [
-    { to: '/admin/menus', label: 'Menus', icon: FileText },
-    { to: '/admin/slides', label: 'Slides', icon: Presentation },
-    { to: '/admin/media', label: 'Media', icon: Image },
-    { to: '/admin/designers', label: 'Find a designer', icon: Palette },
-  ] },
-  { title: 'Manage', links: [
-    { to: '/admin/analytics', label: 'Analytics', icon: TrendingUp },
-    { to: '/admin/master-dashboard', label: 'All locations', icon: LayoutDashboard },
-    { to: '/admin/settings', label: 'Settings', icon: Settings },
-    { to: '/admin/help', label: 'Help & support', icon: HelpCircle },
-  ] },
-];
-
 export const AdminShell = ({ children, account, banner }: { children: ReactNode; account: ReactNode; banner?: ReactNode }) => {
+  const { userProfile, originalProfile } = useAuthStore();
+  const isPlatformAdmin = userProfile?.platformRole === 'admin' || originalProfile?.platformRole === 'admin';
+  const groups = [
+    { title: 'Workspace', links: [
+      { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+      { to: '/admin/screens', label: 'Screens', icon: Monitor },
+      { to: '/admin/locations', label: 'Locations', icon: MapPin },
+    ] },
+    { title: 'Content', links: [
+      { to: '/admin/menus', label: 'Menus', icon: FileText },
+      { to: '/admin/slides', label: 'Slides', icon: Presentation },
+      { to: '/admin/media', label: 'Media', icon: Image },
+      ...(DESIGN_SERVICES_ENABLED ? [{ to: '/admin/designers', label: 'Find a designer', icon: Palette }] : []),
+    ] },
+    { title: 'Manage', links: [
+      { to: '/admin/analytics', label: 'Analytics', icon: TrendingUp },
+      { to: '/admin/master-dashboard', label: 'All locations', icon: LayoutDashboard },
+      { to: '/admin/settings', label: 'Settings', icon: Settings },
+      { to: '/admin/help', label: 'Help & support', icon: HelpCircle },
+      ...(isPlatformAdmin ? [{ to: '/super-admin', label: 'Platform Admin', icon: Shield }] : []),
+    ] },
+  ];
   const [navigationOpen, setNavigationOpen] = useState(false);
   const desktop = useMediaQuery('(min-width: 1024px)');
   const { pathname } = useLocation();

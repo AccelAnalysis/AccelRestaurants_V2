@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { brandStyle, normalizeHex } from '../../utils/brandColors';
 import { Save } from 'lucide-react';
 import { useConfigStore } from '../../store/useConfigStore';
+import { DESIGN_SERVICES_ENABLED } from '../../lib/featureFlags';
 import type { GeneralConfig } from '../../services/configService';
 
 export const GeneralSettingsEditor = () => {
@@ -343,7 +344,7 @@ export const GeneralSettingsEditor = () => {
             {[
               { key: 'publicSignupEnabled', label: 'Enable Public Signups' },
               { key: 'showPricingPage', label: 'Show Pricing Page' },
-              { key: 'enableDesignerMarketplace', label: 'Enable Designer Marketplace' }
+              ...(DESIGN_SERVICES_ENABLED ? [{ key: 'enableDesignerMarketplace', label: 'Enable Designer Marketplace' }] : [])
             ].map(toggle => (
               <div key={toggle.key} className="flex items-center gap-3">
                 <input

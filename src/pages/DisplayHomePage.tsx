@@ -30,7 +30,10 @@ export const DisplayHomePage = () => {
   const disposed = useRef(false);
 
   const reason = searchParams.get('reason');
-  const operatorOrigin = (import.meta.env.VITE_OPERATOR_ORIGIN as string | undefined)?.replace(/\/$/, '') || window.location.origin;
+  const defaultOrigin = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)
+    ? window.location.origin
+    : 'https://displays.accelanalysis.com';
+  const operatorOrigin = (import.meta.env.VITE_OPERATOR_ORIGIN as string | undefined)?.replace(/\/$/, '') || defaultOrigin;
   const activationUrl = useMemo(() => code ? `${operatorOrigin}/admin/screens?activation=${encodeURIComponent(code)}` : '', [code, operatorOrigin]);
 
   useEffect(() => {

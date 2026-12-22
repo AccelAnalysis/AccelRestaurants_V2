@@ -3,7 +3,10 @@ import { useFeedback } from '../hooks/useFeedback';
 import { FeedbackRegion } from '../components/atoms/FeedbackRegion';
 import { useConfirmation } from '../hooks/useConfirmation';
 import { useState, useEffect, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { signOut } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../lib/firebase';
 import { AdminService } from '../services/adminService';
@@ -229,18 +232,18 @@ const OrgManagementModal = ({
                     type="number" 
                     placeholder="Plan Default"
                     value={customSeats ?? ''}
-                    onChange={(e) => setCustomSeats(e.target.value ? Number(e.target.value) : undefined)}
+                    onChange={(e) => setCustomSeats(e.target.value !== '' ? Number(e.target.value) : undefined)}
                     className="w-full bg-background border border-surface-highlight rounded-lg px-4 py-2 text-text"
                   />
                   <p className="text-xs text-text-muted mt-1">Current usage: {org.members?.length || 0}</p>
                 </div>
                 <div>
                   <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Screen Limit</label>
-                  <input aria-label={"Screen Limit"}
+                  <input aria-label={"Screen Limit"} min={-1} disabled={saving}
                     type="number" 
                     placeholder="Plan Default"
                     value={customScreens ?? ''}
-                    onChange={(e) => setCustomScreens(e.target.value ? Number(e.target.value) : undefined)}
+                    onChange={(e) => setCustomScreens(e.target.value !== '' ? Number(e.target.value) : undefined)}
                     className="w-full bg-background border border-surface-highlight rounded-lg px-4 py-2 text-text"
                   />
                   <p className="text-xs text-text-muted mt-1">Current usage: {org.screenCount || 0}</p>
@@ -323,12 +326,12 @@ const OrgRow = ({ org, onManage }: { org: Organization, onManage: (org: Organiza
   return (
     <tr className="border-b border-surface-highlight hover:bg-surface-highlight/5 transition-colors">
       <td className="p-4">
-        <div className="font-medium text-text">{org.name}</div>
+        <div className="font-medium text-text">{org.name || 'Unnamed Organization'}</div>
         <div className="text-xs text-text-muted font-mono">{org.id}</div>
       </td>
       <td className="p-4">
         <div className="text-sm text-text">{org.members?.length || 0} members</div>
-        <div className="text-xs text-text-muted">Owner: {org.ownerId.slice(0, 8)}...</div>
+        <div className="text-xs text-text-muted">Owner: {org.ownerId ? `${org.ownerId.slice(0, 8)}...` : 'Unassigned'}</div>
       </td>
       <td className="p-4">
         <div className="text-sm text-text">{org.screenCount || 0} screens</div>
@@ -638,7 +641,9 @@ export const SuperAdminDashboard = () => {
   const { feedback, notify } = useFeedback();
   const { confirmAction, confirmation } = useConfirmation();
   const { user } = useAuthStore();
+  const resetConfigStore = useConfigStore((state) => state.reset);
   const location = useLocation();
+  const navigate = useNavigate();
   const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<'orgs' | 'config' | 'designers' | 'templates' | 'articles' | 'general' | 'notifications'>(() => location.pathname.includes('/templates') ? 'templates' : 'orgs');
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -684,10 +689,16 @@ export const SuperAdminDashboard = () => {
   useEffect(() => {
     if (activeTab === 'orgs') {
       fetchOrgs();
-    } else if (activeTab === 'designers') {
+    } else if (DESIGN_SERVICES_ENABLED && activeTab === 'designers') {
       fetchDesigners();
     }
   }, [activeTab, fetchOrgs, fetchDesigners]);
+
+  const handleSignOut = async () => {
+    resetConfigStore();
+    await signOut(auth);
+    navigate('/login');
+  };
 
   const handleInviteDesigner = async (email: string, name: string) => {
     if (!user) return;
@@ -718,11 +729,12 @@ export const SuperAdminDashboard = () => {
     }
   };
 
-  const filteredOrgs = orgs.filter(org => 
-    org.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    org.id.includes(searchTerm) ||
-    org.ownerId.includes(searchTerm)
-  );
+  const filteredOrgs = orgs.filter(org => {
+    const term = searchTerm.toLowerCase();
+    return (org.name || '').toLowerCase().includes(term) ||
+      org.id.toLowerCase().includes(term) ||
+      (org.ownerId || '').toLowerCase().includes(term);
+  });
 
   return (
     <div className="min-h-screen bg-background text-text full-hig-page">
@@ -741,6 +753,15 @@ export const SuperAdminDashboard = () => {
               <p className="text-xs text-text-muted">Platform Management & Configuration</p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/admin" className="ui-button ui-button-secondary">
+              Back to Workspace
+            </Link>
+            <button type="button" onClick={handleSignOut} className="ui-button ui-button-secondary">
+              <LogOut size={16} aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </div>
 
         <div role="group" aria-label="Platform sections" className="ui-tabs">
@@ -754,6 +775,7 @@ export const SuperAdminDashboard = () => {
           >
             Organizations
           </button>
+          {DESIGN_SERVICES_ENABLED && (
           <button aria-pressed={activeTab === 'designers'}
             onClick={() => setActiveTab('designers')}
             className={`pb-2 text-sm font-medium transition-colors border-b-2 ${
@@ -764,6 +786,7 @@ export const SuperAdminDashboard = () => {
           >
             Designers
           </button>
+          )}
           <button aria-pressed={activeTab === 'templates'}
             onClick={() => setActiveTab('templates')}
             className={`pb-2 text-sm font-medium transition-colors border-b-2 ${
@@ -819,7 +842,7 @@ export const SuperAdminDashboard = () => {
 
       {/* Content */}
       <div className="p-4 sm:p-8 max-w-7xl mx-auto">
-        {showInviteModal && (
+        {DESIGN_SERVICES_ENABLED && showInviteModal && (
           <InviteDesignerModal 
             onClose={() => setShowInviteModal(false)} 
             onInvite={handleInviteDesigner}
@@ -887,7 +910,7 @@ export const SuperAdminDashboard = () => {
           </div>
         )}
 
-        {activeTab === 'designers' && (
+        {DESIGN_SERVICES_ENABLED && activeTab === 'designers' && (
           <div className="space-y-6">
             <div className="flex flex-wrap gap-4 justify-between items-center">
               <div className="relative w-full sm:w-96">

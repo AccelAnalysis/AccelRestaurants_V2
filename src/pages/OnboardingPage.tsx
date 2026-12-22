@@ -6,6 +6,7 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { BillingService } from '../services/billingService';
 import { PLAN_CONFIGS } from '../lib/plans';
+import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 import type { PlanType, PlanLimits } from '../lib/plans';
 import { RestaurantStarterWizard } from '../components/cinematic/RestaurantStarterWizard';
 import { InlineFeedback } from '../components/atoms/InlineFeedback';
@@ -327,7 +328,7 @@ export const OnboardingPage = () => {
   const handleContentSetup = async (option: 'template' | 'scratch' | 'designer') => {
     if (loading) return;
     if (option === 'template') { setShowTemplateSelector(true); return; }
-    await finishOnboarding(option === 'designer' ? '/admin/designers' : '/admin');
+    await finishOnboarding(option === 'designer' && DESIGN_SERVICES_ENABLED ? '/admin/designers' : '/admin');
   };
 
   // Render Steps
@@ -775,7 +776,7 @@ export const OnboardingPage = () => {
                         <p className="text-text-muted">Choose how you want to create your first digital signage content.</p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className={`grid grid-cols-1 ${DESIGN_SERVICES_ENABLED ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-6`}>
                         <button type="button" disabled={loading}
                             onClick={() => handleContentSetup('template')}
                             className="bg-surface border border-surface-highlight rounded-xl p-6 hover:border-primary/50 hover:bg-surface-highlight/10 transition-all cursor-pointer group text-center flex flex-col items-center"
@@ -798,6 +799,7 @@ export const OnboardingPage = () => {
                             <p className="text-sm text-text-muted">Build your content from the ground up with our editor.</p>
                         </button>
 
+                        {DESIGN_SERVICES_ENABLED && (
                         <button type="button" disabled={loading}
                             onClick={() => handleContentSetup('designer')}
                             className="bg-surface border border-surface-highlight rounded-xl p-6 hover:border-primary/50 hover:bg-surface-highlight/10 transition-all cursor-pointer group text-center flex flex-col items-center"
@@ -808,6 +810,7 @@ export const OnboardingPage = () => {
                             <h3 className="text-xl font-bold mb-2">Hire a Designer</h3>
                             <p className="text-sm text-text-muted">Connect with a verified designer to create custom content.</p>
                         </button>
+                        )}
                     </div>
                 </div>
             )}

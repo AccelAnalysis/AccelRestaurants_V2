@@ -113,8 +113,6 @@ export const ConfigService = {
         const data = docSnap.data() as SystemPlanConfig;
         return data.configs;
       } else {
-        // Initialize with defaults if not exists
-        await ConfigService.savePlanConfigs(PLAN_CONFIGS);
         return PLAN_CONFIGS;
       }
     } catch {

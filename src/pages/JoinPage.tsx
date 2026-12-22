@@ -2,6 +2,7 @@ import { InlineFeedback } from '../components/atoms/InlineFeedback';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
+import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 import { CheckCircle, AlertTriangle, ArrowRight, Loader } from 'lucide-react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth, functions, db } from '../lib/firebase';
@@ -55,6 +56,11 @@ export const JoinPage = () => {
 
   // Validate invite
   useEffect(() => {
+    if (!DESIGN_SERVICES_ENABLED && inviteType === 'designer') {
+      navigate('/', { replace: true });
+      return;
+    }
+
     const validateInvite = async () => {
       setInviteState('loading');
       if (!token || !inviteId) {
@@ -100,7 +106,7 @@ export const JoinPage = () => {
     };
 
     validateInvite();
-  }, [token, inviteId, inviteType, orgId, retry]);
+  }, [token, inviteId, inviteType, orgId, retry, navigate]);
 
   const handleAccept = async () => {
     if (!token || !inviteId || isSubmitting) return;

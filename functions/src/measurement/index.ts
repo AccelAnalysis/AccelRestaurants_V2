@@ -8,7 +8,7 @@ import { MeasurementEngine } from './engine';
 import { MeasurementError, object, id, text, hash, requireValue } from './core';
 import { PlayerRegistrationEngine } from '../playerRegistration';
 
-const publicOrigin = defineString('MEASUREMENT_ORIGIN', { default: 'https://accelrestaurant-d2c1f.web.app', description: 'Canonical first-party QR origin. Use the verified custom domain after DNS/Hosting setup.' });
+const publicOrigin = defineString('MEASUREMENT_ORIGIN', { default: 'https://displays.accelanalysis.com', description: 'Canonical first-party QR origin. Use the verified custom domain after DNS/Hosting setup.' });
 const requireAppCheck = defineBoolean('MEASUREMENT_REQUIRE_APP_CHECK', { default: false, description: 'Enable after App Check is configured on supported player and guest browsers.' });
 const options = { region: 'us-central1', maxInstances: 10, timeoutSeconds: 30 };
 const engine = () => new MeasurementEngine(getFirestore(), publicOrigin.value().replace(/\/$/, ''));

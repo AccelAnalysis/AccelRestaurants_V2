@@ -6,6 +6,7 @@ import {
   orderBy, 
   doc,
   updateDoc,
+  deleteField,
   serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -49,15 +50,13 @@ export const AdminService = {
    */
   getAllOrganizations: async (): Promise<Organization[]> => {
     try {
-      const q = query(
-        collection(db, COLLECTION_NAME), 
-        orderBy('createdAt', 'desc')
-      );
-      const querySnapshot = await getDocs(q);
-      return querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      } as Organization));
+      const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
+      return querySnapshot.docs
+        .map(d => ({
+          id: d.id,
+          ...d.data()
+        } as Organization))
+        .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
     } catch {
       throw new Error('Failed to load organizations.');
     }
@@ -100,8 +99,15 @@ export const AdminService = {
   updateOrgLimits: async (orgId: string, limits: { seats?: number; screens?: number }): Promise<void> => {
     try {
       const docRef = doc(db, COLLECTION_NAME, orgId);
+      const cleaned: { seats?: number; screens?: number } = {};
+      if (typeof limits.seats === 'number' && !Number.isNaN(limits.seats)) {
+        cleaned.seats = limits.seats;
+      }
+      if (typeof limits.screens === 'number' && !Number.isNaN(limits.screens)) {
+        cleaned.screens = limits.screens;
+      }
       await updateDoc(docRef, {
-        customLimits: limits,
+        customLimits: Object.keys(cleaned).length > 0 ? cleaned : deleteField(),
         updatedAt: serverTimestamp()
       });
     } catch {

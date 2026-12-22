@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { DESIGN_SERVICES_ENABLED } from './lib/featureFlags';
 import { ProtectedRoute } from './components/molecules/ProtectedRoute';
 import { DesignerRoute } from './components/molecules/DesignerRoute';
 import { SuperAdminRoute } from './components/molecules/SuperAdminRoute';
@@ -28,7 +29,6 @@ const TemplateEditor = lazy(() => import('./components/organisms/TemplateEditor'
 function App() {
   useAuthListener();
   const { fetchConfigs } = useConfigStore();
-  const isDisplayHost = /^displays\./i.test(window.location.hostname);
 
   useEffect(() => {
     fetchConfigs();
@@ -43,7 +43,7 @@ function App() {
         </div>
       }>
         <Routes>
-          <Route path="/" element={isDisplayHost ? <DisplayHomePage /> : <LandingPage />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/display" element={<DisplayHomePage />} />
           <Route path="/display/player/:screenId" element={<RegisteredPlayerPage />} />
           <Route path="/pricing" element={<PricingPage />} />
@@ -92,9 +92,13 @@ function App() {
           <Route
             path="/designer/*"
             element={
-              <DesignerRoute>
-                <DesignerDashboard />
-              </DesignerRoute>
+              DESIGN_SERVICES_ENABLED ? (
+                <DesignerRoute>
+                  <DesignerDashboard />
+                </DesignerRoute>
+              ) : (
+                <Navigate to="/" replace />
+              )
             }
           />
         </Routes>

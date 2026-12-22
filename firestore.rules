@@ -109,14 +109,14 @@ service cloud.firestore {
       // Locations Subcollection (Public for Player)
       match /locations/{locationId} {
         allow get: if true;
-        allow list: if isOrgMember(orgId);
+        allow list: if isOrgMember(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId);
       }
       
       // Location Groups Subcollection (Public for Player logic if needed, safe to expose)
       match /location_groups/{groupId} {
         allow get: if true;
-        allow list: if isOrgMember(orgId);
+        allow list: if isOrgMember(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId);
       }
 
@@ -156,26 +156,26 @@ service cloud.firestore {
     
     // Screens
     match /screens/{screenId} {
-      // Allow public get for player (requires ID), but restrict list to members
+      // Allow public get for player (requires ID), but restrict list to members or super admins
       allow get: if true;
-      allow list: if isOrgMember(resource.data.orgId);
-      allow create: if isOrgMember(request.resource.data.orgId) && (
+      allow list: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow create: if isSuperAdmin() || (isOrgMember(request.resource.data.orgId) && (
         // Check screen limits based on Org plan
         // Note: This relies on the org document having a valid screenCount and plan
         get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.plan == 'Enterprise' ||
         get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.screenCount < getMaxScreens(get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.plan)
-      );
-      allow update: if isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
-      allow delete: if isOrgMember(resource.data.orgId);
+      ));
+      allow update: if isSuperAdmin() || (isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId);
+      allow delete: if isOrgMember(resource.data.orgId) || isSuperAdmin();
     }
 
     // Menus
     match /menus/{menuId} {
       allow get: if true;
-      allow list: if isOrgMember(resource.data.orgId);
-      allow create: if isOrgMember(request.resource.data.orgId);
-      allow update: if isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
-      allow delete: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow create: if isOrgMember(request.resource.data.orgId) || isSuperAdmin();
+      allow update: if isSuperAdmin() || (isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId);
+      allow delete: if isOrgMember(resource.data.orgId) || isSuperAdmin();
     }
 
     // Cinematic access is derived only from the backend-owned organization plan.
@@ -203,10 +203,10 @@ service cloud.firestore {
 
     // Campaigns
     match /campaigns/{campaignId} {
-      allow read: if isOrgMember(resource.data.orgId);
-      allow create: if isOrgMember(request.resource.data.orgId);
-      allow update: if isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
-      allow delete: if isOrgMember(resource.data.orgId);
+      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow create: if isOrgMember(request.resource.data.orgId) || isSuperAdmin();
+      allow update: if isSuperAdmin() || (isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId);
+      allow delete: if isOrgMember(resource.data.orgId) || isSuperAdmin();
     }
 
     // Templates Collection
@@ -246,9 +246,15 @@ service cloud.firestore {
 
     // Activities Collection
     match /activities/{activityId} {
-      allow read: if isOrgMember(resource.data.orgId);
-      allow create: if request.auth != null && isOrgMember(request.resource.data.orgId);
+      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow create: if request.auth != null && (isOrgMember(request.resource.data.orgId) || isSuperAdmin());
       allow update, delete: if false; // Immutable
+    }
+
+    // Knowledge Base Articles Collection
+    match /articles/{articleId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
     }
 
     // Users Collection

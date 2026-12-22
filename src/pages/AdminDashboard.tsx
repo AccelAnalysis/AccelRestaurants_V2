@@ -27,6 +27,7 @@ import { useState } from 'react';
 
 import { useAuthStore } from '../store/useAuthStore';
 import { useConfigStore } from '../store/useConfigStore';
+import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 
 export const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -93,8 +94,8 @@ export const AdminDashboard = () => {
           <Route path="/master-dashboard" element={<MasterDashboard />} />
           <Route path="/analytics/*" element={<QRAnalyticsView />} />
           
-          <Route path="/designers" element={<div className="p-4 sm:p-8"><DesignerMarketplace /></div>} />
-          <Route path="/designers/jobs/:jobId" element={<div className="p-4 sm:p-8"><JobDetailView /></div>} />
+          <Route path="/designers" element={DESIGN_SERVICES_ENABLED ? <div className="p-4 sm:p-8"><DesignerMarketplace /></div> : <Navigate to="/admin" replace />} />
+          <Route path="/designers/jobs/:jobId" element={DESIGN_SERVICES_ENABLED ? <div className="p-4 sm:p-8"><JobDetailView /></div> : <Navigate to="/admin" replace />} />
 
           <Route path="/subscription" element={<SubscriptionManager />} />
           <Route path="/help" element={<HelpPage />} />

@@ -311,7 +311,7 @@ export const sendInviteEmail = functions.runWith({ secrets: [sendgridApiKey, gma
     }
 
     // Send Email
-    const inviteLink = `${process.env.APP_URL || 'http://localhost:5173'}/join?token=${token}&id=${inviteId}&orgId=${orgId}&email=${encodeURIComponent(email)}`;
+    const inviteLink = `${process.env.APP_URL || 'https://displays.accelanalysis.com'}/join?token=${token}&id=${inviteId}&orgId=${orgId}&email=${encodeURIComponent(email)}`;
     
     // Prepare variables
     const variables = {
@@ -542,7 +542,7 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-  const inviteLink = `${process.env.APP_URL || 'http://localhost:5173'}/join?token=${token}&id=${inviteId}&type=designer&email=${encodeURIComponent(email)}`;
+  const inviteLink = `${process.env.APP_URL || 'https://displays.accelanalysis.com'}/join?token=${token}&id=${inviteId}&type=designer&email=${encodeURIComponent(email)}`;
 
   try {
     // Update invite doc with token and expiry
@@ -798,7 +798,7 @@ export const resendInvite = functions.runWith({ secrets: [sendgridApiKey, gmailU
   const typeParam = isDesigner ? '&type=designer' : '';
   
   const orgIdParam = !isDesigner && inviteData.orgId ? `&orgId=${inviteData.orgId}` : '';
-  const inviteLink = `${process.env.APP_URL || 'http://localhost:5173'}/join?token=${token}&id=${inviteId}${typeParam}${orgIdParam}&email=${encodeURIComponent(email)}`;
+  const inviteLink = `${process.env.APP_URL || 'https://displays.accelanalysis.com'}/join?token=${token}&id=${inviteId}${typeParam}${orgIdParam}&email=${encodeURIComponent(email)}`;
   
   try {
     await sendEmailSafe({

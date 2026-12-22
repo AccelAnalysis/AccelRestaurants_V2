@@ -13,6 +13,7 @@ import { StorageService } from '../../services/storageService';
 import { useAuthStore } from '../../store/useAuthStore';
 import { STORAGE_PATHS } from '../../lib/constants';
 import { DesignerConnectionsWidget } from './DesignerConnectionsWidget';
+import { DESIGN_SERVICES_ENABLED } from '../../lib/featureFlags';
 import { RecentActivityFeed } from './RecentActivityFeed';
 import { PerformanceMetricsWidget } from './PerformanceMetricsWidget';
 import { BillingStatusWidget } from './BillingStatusWidget';
@@ -147,7 +148,7 @@ export const DashboardOverview = () => {
           <PerformanceMetricsWidget />
         </div>
         <div className="lg:col-span-1 flex flex-col gap-8">
-          <DesignerConnectionsWidget />
+          {DESIGN_SERVICES_ENABLED && <DesignerConnectionsWidget />}
           <div className="bg-surface border border-surface-highlight rounded-lg p-6">
             <h3 className="text-lg font-bold text-text mb-4">Quick Actions</h3>
             <div className="space-y-3">

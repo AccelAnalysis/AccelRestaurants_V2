@@ -17,6 +17,7 @@ export const useAuthListener = () => {
       }
 
       if (user) {
+        setLoading(true);
         setUser(user);
 
         if (user.isAnonymous) {
@@ -47,15 +48,16 @@ export const useAuthListener = () => {
             throw new Error('User profile was not created by the backend. Please contact support.');
           }
 
-          // Update last login timestamp only - don't overwrite other fields
-          await setDoc(userRef, { 
-            lastLoginAt: serverTimestamp()
-          }, { merge: true });
-
-          // Re-fetch to get the updated profile with lastLoginAt
-          const updatedUserSnap = await getDoc(userRef);
-          const profileData = updatedUserSnap.data() as UserProfile;
+          // Set profile immediately so role-gated routes don't wait on extra round-trips
+          const profileData = userSnap.data() as UserProfile;
           setUserProfile(profileData);
+
+          // Best-effort update of last login timestamp (don't block auth if write fails)
+          setDoc(userRef, { 
+            lastLoginAt: serverTimestamp()
+          }, { merge: true }).catch((err) => {
+            console.warn('Auth listener: Could not update lastLoginAt:', err);
+          });
 
           // Fetch the organization linked to the user profile
           if (profileData.orgId) {

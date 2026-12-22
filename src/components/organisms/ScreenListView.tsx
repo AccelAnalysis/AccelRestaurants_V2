@@ -22,14 +22,14 @@ const DeployModal = ({ screen, onClose }: { screen: AppScreen; onClose: () => vo
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const playerUrl = `${window.location.origin}/player/${screen.id}`;
-  const displayUrl = 'https://displays.accelanalysis.com';
+  const displayUrl = 'https://displays.accelanalysis.com/display';
   const copy = async () => {
     setError(null);
     try { await navigator.clipboard.writeText(displayUrl); setCopied(true); }
-    catch { setCopied(false); setError('Copy is unavailable. Enter displays.accelanalysis.com in the TV browser manually.'); }
+    catch { setCopied(false); setError('Copy is unavailable. Enter displays.accelanalysis.com/display in the TV browser manually.'); }
   };
   return <AccessibleDialog title="Display setup and preview" description={`Open ${screen.name} for setup or troubleshooting.`} onClose={onClose}>
-    <p className="text-sm text-text-secondary mb-4"><strong>Restaurant TVs should use one address:</strong> <span className="font-mono">displays.accelanalysis.com</span>. An unregistered TV gets an activation code; a registered TV automatically restores its assigned screen.</p>
+    <p className="text-sm text-text-secondary mb-4"><strong>Restaurant TVs should use one address:</strong> <span className="font-mono">displays.accelanalysis.com/display</span>. An unregistered TV gets an activation code; a registered TV automatically restores its assigned screen.</p>
     <label htmlFor="display-url" className="block text-sm font-medium mb-2">TV browser address</label>
     <input id="display-url" type="text" readOnly value={displayUrl} onFocus={e => e.currentTarget.select()} className="w-full bg-background border border-surface-highlight rounded px-3 py-2 text-text" />
     <InlineFeedback message={error} tone="error" />
@@ -174,7 +174,7 @@ export const ScreenListView = () => {
           </div>
         </article>;
       })}
-      {!error && screens.length === 0 && <div className="col-span-full py-12 text-center"><h2 className="text-lg font-semibold">No screens yet</h2><p className="text-text-secondary mt-2">Add a screen to choose a template and playlist, then activate a TV browser from displays.accelanalysis.com.</p></div>}
+      {!error && screens.length === 0 && <div className="col-span-full py-12 text-center"><h2 className="text-lg font-semibold">No screens yet</h2><p className="text-text-secondary mt-2">Add a screen to choose a template and playlist, then activate a TV browser from displays.accelanalysis.com/display.</p></div>}
     </div>}
     {showTemplateModal && <TemplateSelectorModal type="screen" onClose={() => setShowTemplateModal(false)} onCreateBlank={() => { setShowTemplateModal(false); navigate('/admin/screens/new'); }} onImport={id => { setShowTemplateModal(false); navigate(`/admin/screens/${id}`); }} />}
     {deployingScreen && <DeployModal screen={deployingScreen} onClose={() => setDeployingScreen(null)} />}
