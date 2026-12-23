@@ -204,9 +204,6 @@ export const DirectionAHeader = ({ transparentOverHero = false }: HeaderProps) =
           {megaTrigger('capabilities', 'Capabilities', '/#capabilities')}
           {megaTrigger('pricing', 'Pricing', '/pricing')}
           <div className="dd-nav-item">
-            <Link to="/display" className="dd-nav-link">TV activation</Link>
-          </div>
-          <div className="dd-nav-item">
             <a href="https://accelanalysis.com" target="_blank" rel="noopener noreferrer" className="dd-nav-link">
               Accel Analysis ↗
             </a>
@@ -273,7 +270,6 @@ export const DirectionAHeader = ({ transparentOverHero = false }: HeaderProps) =
         >
           <Link to="/#capabilities" onClick={() => setMenuOpen(false)} className="text-base font-medium text-[#0A0F1A] no-underline py-1">Capabilities</Link>
           <Link to="/pricing" onClick={() => setMenuOpen(false)} className="text-base font-medium text-[#0A0F1A] no-underline py-1">Pricing</Link>
-          <Link to="/display" onClick={() => setMenuOpen(false)} className="text-base font-medium text-[#0A0F1A] no-underline py-1">TV activation</Link>
           <a href="https://accelanalysis.com" target="_blank" rel="noopener noreferrer" className="text-base font-medium text-[#0A0F1A] no-underline py-1">Accel Analysis ↗</a>
           <div className="pt-4 border-t border-[rgba(10,15,26,0.12)] flex flex-col gap-3">
             <Link to="/login" onClick={() => setMenuOpen(false)} className="aa-btn aa-btn-hairline-dark w-full">Sign in</Link>
@@ -310,7 +306,7 @@ export const DirectionAFooter = () => (
           <ul className="space-y-2 text-sm list-none p-0 m-0" style={{ color: 'var(--aa-muted-on-dark)' }}>
             <li><Link to="/pricing" className="text-inherit no-underline hover:text-white">Pricing</Link></li>
             <li><Link to="/onboarding" className="text-inherit no-underline hover:text-white">Start free</Link></li>
-            <li><Link to="/display" className="text-inherit no-underline hover:text-white">Activate a TV</Link></li>
+            <li><Link to="/display" className="text-inherit no-underline hover:text-white">TV activation</Link></li>
             <li><Link to="/login" className="text-inherit no-underline hover:text-white">Sign in</Link></li>
           </ul>
         </div>
