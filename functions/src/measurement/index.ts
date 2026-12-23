@@ -67,7 +67,7 @@ export const measurementRedirect = onRequest({ ...options, timeoutSeconds: 15, c
   res.set('X-Content-Type-Options', 'nosniff');
   if (!['GET', 'HEAD'].includes(req.method)) { res.set('Allow', 'GET, HEAD').status(405).send('Method not allowed'); return; }
   const match = req.path.match(/^\/r\/([A-Za-z0-9_-]{32})\/?$/);
-  if (!match) { res.status(410).send('This legacy QR link needs to be republished from AccelRestaurants.'); return; }
+  if (!match) { res.status(410).send('This legacy QR link needs to be republished from Accel DigitalDisplays.'); return; }
   const service = engine();
   try {
     const p = await service.placement(match[1]);

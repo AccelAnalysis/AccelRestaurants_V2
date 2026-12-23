@@ -425,7 +425,7 @@ export const sendInviteEmail = functions.runWith({ secrets: [sendgridApiKey, gma
   
   const { subject: templateSubject, html: templateHtml } = await getEmailTemplate(
     'org_invite',
-    `You've been invited to join ${orgName} on AccelRestaurants`,
+    `You've been invited to join ${orgName} on Accel DigitalDisplays`,
     fallbackHtml
   );
 
@@ -486,7 +486,7 @@ export const sendInviteEmail = functions.runWith({ secrets: [sendgridApiKey, gma
     try {
       functions.logger.info(`Attempting to send invite email to ${email}`);
       await sendEmailSafe({
-        from: '"AccelRestaurants" <noreply@accelrestaurants.com>',
+        from: '"Accel DigitalDisplays" <noreply@accelrestaurants.com>',
         to: email,
         subject,
         html
@@ -654,10 +654,10 @@ export const getInviteDetails = onCall(async (data: { inviteId: string; token: s
 
     if (isDesigner) {
         return {
-            orgName: 'AccelRestaurants Designer Network',
+            orgName: 'Accel DigitalDisplays Designer Network',
             email: inviteData.email,
             inviterId: inviteData.invitedBy,
-            inviterName: 'AccelRestaurants', // Or fetch super admin name
+            inviterName: 'Accel DigitalDisplays', // Or fetch super admin name
             type: 'designer'
         };
     }
@@ -733,7 +733,7 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
   const fallbackHtml = `
     <div style="font-family: sans-serif; padding: 20px;">
       <h2>Welcome to the Designer Network!</h2>
-      <p>You have been invited to join <strong>AccelRestaurants</strong> as a verified Designer.</p>
+      <p>You have been invited to join <strong>Accel DigitalDisplays</strong> as a verified Designer.</p>
       <p>Click the button below to accept the invitation and set up your profile:</p>
       <a href="{{inviteLink}}" style="display: inline-block; padding: 12px 24px; background-color: #7c3aed; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">Accept Invitation</a>
       <p style="margin-top: 20px; font-size: 12px; color: #666;">Or copy this link: {{inviteLink}}</p>
@@ -743,7 +743,7 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
   
   const { subject: templateSubject, html: templateHtml } = await getEmailTemplate(
     'designer_invite',
-    `You've been invited to join AccelRestaurants as a Designer`,
+    `You've been invited to join Accel DigitalDisplays as a Designer`,
     fallbackHtml
   );
 
@@ -751,7 +751,7 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
     name,
     email,
     inviteLink,
-    inviterName: 'AccelRestaurants'
+    inviterName: 'Accel DigitalDisplays'
   };
 
   const subject = replaceTemplateVariables(templateSubject, variables);
@@ -759,7 +759,7 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
 
   try {
     await sendEmailSafe({
-      from: '"AccelRestaurants" <noreply@accelrestaurants.com>',
+      from: '"Accel DigitalDisplays" <noreply@accelrestaurants.com>',
       to: email,
       subject,
       html
@@ -978,7 +978,7 @@ export const resendInvite = functions.runWith({ secrets: [sendgridApiKey, gmailU
   });
 
   const email = isDesigner ? inviteData.email : inviteData.inviteeEmail;
-  const orgName = isDesigner ? 'AccelRestaurants Designer Network' : inviteData.orgName;
+  const orgName = isDesigner ? 'Accel DigitalDisplays Designer Network' : inviteData.orgName;
   const typeParam = isDesigner ? '&type=designer' : '';
   
   const orgIdParam = !isDesigner && inviteData.orgId ? `&orgId=${inviteData.orgId}` : '';
@@ -986,11 +986,11 @@ export const resendInvite = functions.runWith({ secrets: [sendgridApiKey, gmailU
   
   try {
     await sendEmailSafe({
-      from: '"AccelRestaurants" <noreply@accelrestaurants.com>',
+      from: '"Accel DigitalDisplays" <noreply@accelrestaurants.com>',
       to: email,
       subject: isDesigner 
-        ? `Invitation Reminder: Join AccelRestaurants Designer Network`
-        : `Invitation Reminder: Join ${orgName} on AccelRestaurants`,
+        ? `Invitation Reminder: Join Accel DigitalDisplays Designer Network`
+        : `Invitation Reminder: Join ${orgName} on Accel DigitalDisplays`,
       html: `
         <div style="font-family: sans-serif; padding: 20px;">
           <h2>Invitation Reminder</h2>
@@ -1115,7 +1115,7 @@ export const sendSupportEmail = functions.runWith({ secrets: [sendgridApiKey, gm
 
   try {
     await sendEmailSafe({
-      from: '"AccelRestaurants Support" <noreply@accelrestaurants.com>',
+      from: '"Accel DigitalDisplays Support" <noreply@accelrestaurants.com>',
       replyTo: userEmail,
       to: supportEmail,
       subject: `[Support - ${category}] ${subject}`,
