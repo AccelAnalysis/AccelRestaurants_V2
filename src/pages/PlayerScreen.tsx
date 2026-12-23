@@ -127,8 +127,8 @@ export const PlayerScreen = () => {
           await signInAnonymously(auth);
         }
       } catch (err) {
-        console.error('Player authentication failed:', err);
-        if (!cancelled) setError('Player authentication failed');
+        // Never block live menu playback if Anonymous Auth is disabled in Firebase Console
+        console.warn('Player anonymous auth unavailable; continuing in public read-only display mode:', err);
       } finally {
         if (!cancelled) setPlayerAuthReady(true);
       }
@@ -218,7 +218,7 @@ export const PlayerScreen = () => {
 
   // Heartbeat Loop
   useEffect(() => {
-    if (!screenId || !playerAuthReady) return;
+    if (!screenId || !playerAuthReady || !auth.currentUser) return;
 
     // Send initial heartbeat
     campaignService.sendHeartbeat(screenId);
