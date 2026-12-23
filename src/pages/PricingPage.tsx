@@ -8,6 +8,27 @@ import { CinematicPlanBenefits } from '../components/cinematic/CinematicPlanBene
 
 const PLAN_ORDER: PlanType[] = ['Free', 'Basic', 'Growth', 'Enterprise', 'Franchise'];
 
+const mergePlanConfigs = (raw: Partial<Record<PlanType, Partial<PlanLimits>>> | undefined): Record<PlanType, PlanLimits> => {
+  const keys: PlanType[] = ['Free', 'Basic', 'Growth', 'Enterprise', 'Franchise'];
+  const merged = { ...PLAN_CONFIGS };
+  for (const k of keys) {
+    const r = raw?.[k];
+    if (r) {
+      merged[k] = {
+        ...PLAN_CONFIGS[k],
+        ...r,
+        price: typeof r.price === 'number' ? r.price : PLAN_CONFIGS[k].price,
+        screens: typeof r.screens === 'number' ? r.screens : PLAN_CONFIGS[k].screens,
+        seats: typeof r.seats === 'number' ? r.seats : PLAN_CONFIGS[k].seats,
+        description: r.description || PLAN_CONFIGS[k].description,
+        addOns: r.addOns ? { ...PLAN_CONFIGS[k].addOns, ...r.addOns } : PLAN_CONFIGS[k].addOns,
+      };
+    }
+  }
+  return merged;
+};
+
+
 const FAQS = [
   {
     q: 'What counts as a screen?',
@@ -30,7 +51,7 @@ const FAQS = [
 export const PricingPage = () => {
   const navigate = useNavigate();
   const rawPlanConfigs = useConfigStore((state) => state.planConfigs);
-  const planConfigs = useMemo(() => ({ ...PLAN_CONFIGS, ...rawPlanConfigs }), [rawPlanConfigs]);
+  const planConfigs = useMemo(() => mergePlanConfigs(rawPlanConfigs), [rawPlanConfigs]);
   const [screens, setScreens] = useState(1);
   const [seats, setSeats] = useState(1);
   const [openFaq, setOpenFaq] = useState<number | null>(0);

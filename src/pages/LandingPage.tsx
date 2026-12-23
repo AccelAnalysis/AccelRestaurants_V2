@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { useConfigStore } from '../store/useConfigStore';
-import { PLAN_CONFIGS, type PlanType } from '../lib/plans';
+import { PLAN_CONFIGS, type PlanType, type PlanLimits } from '../lib/plans';
 
 const CAPABILITIES = [
   {
@@ -24,9 +24,30 @@ const CAPABILITIES = [
 
 const FEATURED_PLANS: PlanType[] = ['Free', 'Basic', 'Growth', 'Enterprise'];
 
+const mergePlanConfigs = (raw: Partial<Record<PlanType, Partial<PlanLimits>>> | undefined): Record<PlanType, PlanLimits> => {
+  const keys: PlanType[] = ['Free', 'Basic', 'Growth', 'Enterprise', 'Franchise'];
+  const merged = { ...PLAN_CONFIGS };
+  for (const k of keys) {
+    const r = raw?.[k];
+    if (r) {
+      merged[k] = {
+        ...PLAN_CONFIGS[k],
+        ...r,
+        price: typeof r.price === 'number' ? r.price : PLAN_CONFIGS[k].price,
+        screens: typeof r.screens === 'number' ? r.screens : PLAN_CONFIGS[k].screens,
+        seats: typeof r.seats === 'number' ? r.seats : PLAN_CONFIGS[k].seats,
+        description: r.description || PLAN_CONFIGS[k].description,
+        addOns: r.addOns ? { ...PLAN_CONFIGS[k].addOns, ...r.addOns } : PLAN_CONFIGS[k].addOns,
+      };
+    }
+  }
+  return merged;
+};
+
+
 export const LandingPage = () => {
   const rawPlanConfigs = useConfigStore((state) => state.planConfigs);
-  const planConfigs = { ...PLAN_CONFIGS, ...rawPlanConfigs };
+  const planConfigs = mergePlanConfigs(rawPlanConfigs);
 
   return (
     <div className="dd-marketing">
