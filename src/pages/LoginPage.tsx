@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import logo from '../assets/logo.png';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { InlineFeedback } from '../components/atoms/InlineFeedback';
 
 export const LoginPage = () => {
@@ -26,7 +25,7 @@ export const LoginPage = () => {
       if (isResetPassword) {
         await sendPasswordResetEmail(auth, email);
         setSuccessMessage('Password reset email sent. Please check your inbox.');
-        setLoading(false); // Stop loading but keep message visible
+        setLoading(false);
         return;
       }
 
@@ -42,101 +41,150 @@ export const LoginPage = () => {
       navigate(safeRedirect);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      setError(code === 'auth/network-request-failed' ? 'Connection lost. Check your connection and try again.' : code === 'auth/too-many-requests' ? 'Too many attempts. Please try again later.' : (isResetPassword ? 'We could not complete that request. Check your email and connection, then try again.' : 'We could not complete that request. Check your email and password, then try again.'));
+      setError(
+        code === 'auth/network-request-failed'
+          ? 'Connection lost. Check your connection and try again.'
+          : code === 'auth/too-many-requests'
+            ? 'Too many attempts. Please try again later.'
+            : isResetPassword
+              ? 'We could not complete that request. Check your email and connection, then try again.'
+              : 'We could not complete that request. Check your email and password, then try again.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-transparent text-text flex flex-col items-center justify-center p-4 bg-speed-pattern">
-      <div className="w-full max-w-md glass-panel p-5 sm:p-8 border-surface-highlight">
-        <div className="flex flex-col items-center mb-6">
-          <img src={logo} alt="AccelRestaurants" className="h-12 w-auto object-contain mb-4" />
-          <h1 className="text-3xl font-bold text-primary">AccelRestaurants</h1>
+    <div className="dd-marketing min-h-screen grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Obsidian Brand Panel */}
+      <aside className="dd-band-obsidian aa-on-dark lg:col-span-5 p-8 sm:p-12 flex flex-col justify-between min-h-[240px]">
+        <img src="/brand/a-mark-architecture.svg" alt="" aria-hidden="true" className="dd-watermark" />
+        <div className="relative z-10">
+          <Link to="/" className="dd-brand-link text-white">
+            <img src="/brand/accel-digitaldisplays-a.png" alt="Accel DigitalDisplays" className="h-8 w-auto" />
+            <span className="text-base font-semibold tracking-tight">Accel DigitalDisplays</span>
+          </Link>
         </div>
-        <h2 className="text-xl font-semibold mb-6 text-center">
-          {isResetPassword ? 'Reset Password' : (isSignUp ? 'Create Account' : 'Sign In')}
-        </h2>
+        <div className="relative z-10 space-y-4 my-10">
+          <span className="dd-accent-rule" aria-hidden="true" />
+          <p className="dd-serif m-0 text-3xl sm:text-4xl text-white leading-tight">
+            Every menu board, synchronized from one desk.
+          </p>
+          <p className="m-0 text-sm leading-relaxed max-w-sm" style={{ color: 'var(--aa-muted-on-dark)' }}>
+            Sign in to publish menu updates, schedule dayparts, and monitor active restaurant displays.
+          </p>
+        </div>
+        <p className="relative z-10 m-0 text-xs" style={{ color: 'var(--aa-muted-on-dark)' }}>
+          Accel Analysis, LLC · displays.accelanalysis.com
+        </p>
+      </aside>
 
-        <InlineFeedback id="login-error" message={error} tone="error" />
-        <InlineFeedback message={successMessage} tone="success" />
-
-        <form aria-busy={loading} onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-text-muted mb-1">Email</label>
-            <input
-              id="login-email" name="email" autoComplete="email" aria-describedby={error ? "login-error" : undefined}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-surface/50 border border-surface-highlight rounded px-3 py-2 text-text focus:outline-none focus:border-primary"
-              required
-            />
+      {/* Right Pure White Form Panel */}
+      <main className="dd-band-white lg:col-span-7 flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-md space-y-8">
+          <div className="space-y-2">
+            <h1 className="m-0 text-4xl" style={{ color: 'var(--aa-ink)' }}>
+              {isResetPassword ? 'Reset password' : isSignUp ? 'Create account' : 'Sign in'}
+            </h1>
+            <p className="m-0 text-sm" style={{ color: 'var(--aa-muted)' }}>
+              {isResetPassword
+                ? 'Enter your email address and we will send a password reset link.'
+                : isSignUp
+                  ? 'Set up your self-serve Accel DigitalDisplays workspace.'
+                  : 'Access your Accel DigitalDisplays workspace.'}
+            </p>
           </div>
-          
-          {!isResetPassword && (
+
+          <InlineFeedback id="login-error" message={error} tone="error" />
+          <InlineFeedback message={successMessage} tone="success" />
+
+          <form aria-busy={loading} onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-text-muted mb-1">Password</label>
+              <label htmlFor="login-email" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--aa-ink)' }}>
+                Email
+              </label>
               <input
-                id="login-password" name="password" autoComplete={isSignUp ? "new-password" : "current-password"}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-surface/50 border border-surface-highlight rounded px-3 py-2 text-text focus:outline-none focus:border-primary"
+                id="login-email"
+                name="email"
+                autoComplete="email"
+                aria-describedby={error ? 'login-error' : undefined}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full bg-white border border-[rgba(10,15,26,0.22)] rounded-none px-3.5 py-2.5 text-[#0A0F1A] focus:outline-none focus:border-[#B45309]"
                 required
               />
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2 px-4 rounded transition-colors disabled:opacity-50"
-          >
-            {loading ? 'Processing...' : (isResetPassword ? 'Send Reset Link' : (isSignUp ? 'Sign Up' : 'Sign In'))}
-          </button>
-        </form>
+            {!isResetPassword && (
+              <div>
+                <label htmlFor="login-password" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--aa-ink)' }}>
+                  Password
+                </label>
+                <input
+                  id="login-password"
+                  name="password"
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-white border border-[rgba(10,15,26,0.22)] rounded-none px-3.5 py-2.5 text-[#0A0F1A] focus:outline-none focus:border-[#B45309]"
+                  required
+                  minLength={6}
+                />
+              </div>
+            )}
 
-        <div className="mt-4 text-center space-y-2">
-          {!isResetPassword && (
-             <button
-              onClick={() => {
-                setIsResetPassword(true);
-                setError(null);
-                setSuccessMessage(null);
-              }}
-              className="text-sm text-text-muted hover:text-text transition-colors block w-full"
-            >
-              Forgot Password?
-            </button>
-          )}
-
-          {isResetPassword ? (
             <button
-              onClick={() => {
-                setIsResetPassword(false);
-                setError(null);
-                setSuccessMessage(null);
-              }}
-              className="text-sm text-primary hover:underline"
+              type="submit"
+              disabled={loading}
+              className="aa-btn aa-btn-solid-dark w-full"
             >
-              Back to Sign In
+              {loading
+                ? 'Working…'
+                : isResetPassword
+                  ? 'Send reset link'
+                  : isSignUp
+                    ? 'Create account'
+                    : 'Sign in'}
             </button>
-          ) : (
-            <button
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setError(null);
-                setSuccessMessage(null);
-              }}
-              className="text-sm text-text-muted hover:text-text transition-colors"
-            >
-              {isSignUp ? 'Already have an account? Sign In' : 'Need an account? Sign Up'}
-            </button>
-          )}
+          </form>
+
+          <div className="pt-6 dd-rule-top flex flex-wrap items-center justify-between gap-3 text-sm">
+            {isResetPassword ? (
+              <button
+                type="button"
+                onClick={() => { setIsResetPassword(false); setError(null); setSuccessMessage(null); }}
+                className="bg-transparent border-0 p-0 font-medium underline cursor-pointer"
+                style={{ color: 'var(--aa-ink)' }}
+              >
+                Back to sign in
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setIsSignUp(!isSignUp); setError(null); setSuccessMessage(null); }}
+                  className="bg-transparent border-0 p-0 font-medium underline cursor-pointer"
+                  style={{ color: 'var(--aa-ink)' }}
+                >
+                  {isSignUp ? 'Already have an account? Sign in' : 'Need an account? Create one'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setIsResetPassword(true); setError(null); setSuccessMessage(null); }}
+                  className="bg-transparent border-0 p-0 text-sm cursor-pointer hover:underline"
+                  style={{ color: 'var(--aa-muted)' }}
+                >
+                  Forgot password?
+                </button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

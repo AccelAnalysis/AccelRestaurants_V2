@@ -8,7 +8,6 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'fire
 import { auth, functions, db } from '../lib/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { doc, setDoc } from 'firebase/firestore';
-import logo from '../assets/logo.png';
 
 export const JoinPage = () => {
   const location = useLocation();
@@ -305,7 +304,7 @@ export const JoinPage = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-surface border border-surface-highlight rounded-lg overflow-hidden shadow-xl animate-in fade-in zoom-in duration-300">
         <div className="p-8 pb-6 text-center space-y-2">
-            <img src={logo} alt="AccelRestaurants" className="h-10 w-auto object-contain mx-auto mb-2" />
+            <img src="/brand/accel-digitaldisplays-a.png" alt="Accel DigitalDisplays" className="h-10 w-auto object-contain mx-auto mb-2" />
             <h1 className="text-2xl font-bold text-text">Join {inviteDetails?.orgName}</h1>
             <p className="text-sm text-text-muted">Create an account to accept your invitation.</p>
         </div>

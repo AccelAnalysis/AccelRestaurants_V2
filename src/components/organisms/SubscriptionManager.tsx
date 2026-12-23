@@ -63,7 +63,7 @@ export const SubscriptionManager = () => {
           <p className="text-2xl font-bold mt-4">{plan.name === 'Franchise' ? 'Custom pricing' : priceLabel(plan)}{plan.name !== 'Franchise' && <span className="text-sm font-normal"> / {plan.interval}</span>}</p>
           <CinematicPlanBenefits plan={plan.name} />
           <ul className="my-6 space-y-3 flex-1">{plan.features.map((feature, i) => <li key={i} className="flex gap-2 text-text-secondary"><Check size={18} aria-hidden="true" className="shrink-0" />{feature}</li>)}</ul>
-          {plan.name === 'Franchise' ? <a className="ui-button ui-button-secondary" href="mailto:sales@accelrestaurants.com?subject=Franchise%20Inquiry">Contact sales</a> : <button type="button" className="ui-button ui-button-primary" disabled={current || processing || !organization} onClick={() => { setError(null); setSelected(plan); }}>{current ? 'Current plan' : `Review ${plan.name} plan`}</button>}
+          {plan.name === 'Franchise' ? <a className="ui-button ui-button-secondary" href="mailto:hello@accelanalysis.com?subject=Franchise%20Inquiry">Contact sales</a> : <button type="button" className="ui-button ui-button-primary" disabled={current || processing || !organization} onClick={() => { setError(null); setSelected(plan); }}>{current ? 'Current plan' : `Review ${plan.name} plan`}</button>}
         </article>;
       })}
     </div>

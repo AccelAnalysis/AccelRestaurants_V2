@@ -744,7 +744,7 @@ export const SuperAdminDashboard = () => {
       <div className="bg-surface border-b border-surface-highlight px-4 sm:px-8 py-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex flex-wrap items-center gap-3">
-            <img src={logo} alt="AccelRestaurants" className="h-8 w-auto object-contain" />
+            <img src={logo} alt="Accel DigitalDisplays" className="h-8 w-auto object-contain" />
             <div className="p-2 bg-red-500/20 text-red-500 rounded-lg">
               <Shield size={24} />
             </div>

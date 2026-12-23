@@ -1,0 +1,192 @@
+/* ==========================================================================
+   Accel Analysis, LLC — Direction A Shared Design Tokens (v1.0)
+   Single authoritative stylesheet for Accel Analysis & all sub-brands.
+   Import before any property-specific CSS and set data-brand on <html>:
+     <html lang="en" data-brand="analysis">     (Electric Cobalt)
+     <html lang="en" data-brand="marketplace">  (Sky Azure)
+     <html lang="en" data-brand="workspace">    (Deep Forest Emerald)
+     <html lang="en" data-brand="displays">     (Warm Amber)
+   ========================================================================== */
+
+:root,
+[data-brand="analysis"] {
+  /* Architectural Chassis — Shared across every Accel property */
+  --aa-obsidian: #070B14;
+  --aa-charcoal: #0F1624;
+  --aa-white: #FFFFFF;
+  --aa-stone: #F6F5F1;
+  --aa-ink: #0A0F1A;
+  --aa-muted: #555E6F;
+  --aa-hairline-light: rgba(10, 15, 26, 0.12);
+  --aa-hairline-dark: rgba(255, 255, 255, 0.14);
+  --aa-ink-on-dark: #FFFFFF;
+  --aa-muted-on-dark: rgba(255, 255, 255, 0.68);
+
+  /* Signature Accent — Default: Accel Analysis (Electric Cobalt) */
+  --aa-accent: #1459FF;
+  --aa-accent-on-dark: #4D85FF;
+  --aa-accent-soft: rgba(20, 89, 255, 0.14);
+
+  /* Cross-Brand Reference Swatches (for ecosystem rails & footers) */
+  --aa-brand-analysis: #1459FF;
+  --aa-brand-marketplace: #0284C7;
+  --aa-brand-marketplace-dark: #38BDF8;
+  --aa-brand-workspace: #0D6E52;
+  --aa-brand-workspace-dark: #2DD4A4;
+  --aa-brand-displays: #B45309;
+  --aa-brand-displays-dark: #F59E0B;
+
+  /* Typography */
+  --aa-font-serif: 'Instrument Serif', Georgia, serif;
+  --aa-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Type Scale */
+  --aa-text-hero: clamp(2.85rem, 6.2vw, 5.25rem);
+  --aa-text-h2: clamp(2.1rem, 4vw, 3.35rem);
+  --aa-text-h3: clamp(1.2rem, 1.8vw, 1.5rem);
+  --aa-text-lead: clamp(1.05rem, 1.35vw, 1.25rem);
+  --aa-text-body: 1rem;
+  --aa-text-sm: 0.9rem;
+
+  /* Layout, Spacing & Sharp Geometry */
+  --aa-max-w: 1320px;
+  --aa-gutter: clamp(20px, 4vw, 48px);
+  --aa-band-pad: clamp(64px, 7.5vw, 112px);
+  --aa-radius: 0px;
+  --aa-header-h: 76px;
+
+  /* Motion */
+  --aa-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aa-dur-fast: 0.2s;
+  --aa-dur-base: 0.35s;
+}
+
+/* Sub-Brand Accent Overrides — Chassis stays locked; only signature accent swaps */
+[data-brand="marketplace"] {
+  --aa-accent: #0284C7;
+  --aa-accent-on-dark: #38BDF8;
+  --aa-accent-soft: rgba(2, 132, 199, 0.14);
+}
+
+[data-brand="workspace"] {
+  --aa-accent: #0D6E52;
+  --aa-accent-on-dark: #2DD4A4;
+  --aa-accent-soft: rgba(13, 110, 82, 0.14);
+}
+
+[data-brand="displays"] {
+  --aa-accent: #B45309;
+  --aa-accent-on-dark: #F59E0B;
+  --aa-accent-soft: rgba(180, 83, 9, 0.14);
+}
+
+/* ==========================================================================
+   Direction A Shared Primitives
+   Zero pills, zero rounded SaaS cards, zero tiles-on-tiles.
+   ========================================================================== */
+
+::selection {
+  background: var(--aa-accent);
+  color: var(--aa-white);
+}
+
+.aa-container {
+  width: 100%;
+  max-width: var(--aa-max-w);
+  margin: 0 auto;
+  padding: 0 var(--aa-gutter);
+}
+
+/* Sharp 0px Editorial Buttons */
+.aa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 28px;
+  font-family: var(--aa-font-sans);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  border-radius: var(--aa-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background var(--aa-dur-fast) var(--aa-ease),
+              color var(--aa-dur-fast) var(--aa-ease),
+              border-color var(--aa-dur-fast) var(--aa-ease);
+}
+
+.aa-btn-solid-light {
+  background: var(--aa-white);
+  color: var(--aa-obsidian);
+  border-color: var(--aa-white);
+}
+.aa-btn-solid-light:hover {
+  background: var(--aa-accent);
+  border-color: var(--aa-accent);
+  color: var(--aa-white);
+}
+
+.aa-btn-solid-dark {
+  background: var(--aa-obsidian);
+  color: var(--aa-white);
+  border-color: var(--aa-obsidian);
+}
+.aa-btn-solid-dark:hover {
+  background: var(--aa-accent);
+  border-color: var(--aa-accent);
+  color: var(--aa-white);
+}
+
+.aa-btn-hairline-light {
+  background: transparent;
+  color: var(--aa-white);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.aa-btn-hairline-light:hover {
+  border-color: var(--aa-white);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.aa-btn-hairline-dark {
+  background: transparent;
+  color: var(--aa-ink);
+  border-color: rgba(10, 15, 26, 0.28);
+}
+.aa-btn-hairline-dark:hover {
+  border-color: var(--aa-accent);
+  color: var(--aa-accent);
+}
+
+/* Animated Editorial Link (->) */
+.aa-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--aa-font-sans);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--aa-ink);
+  padding-bottom: 3px;
+  border-bottom: 1px solid currentColor;
+  transition: color var(--aa-dur-fast) var(--aa-ease),
+              border-color var(--aa-dur-fast) var(--aa-ease);
+}
+.aa-link .arrow {
+  display: inline-block;
+  transition: transform 0.22s var(--aa-ease);
+}
+.aa-link:hover {
+  color: var(--aa-accent);
+}
+.aa-link:hover .arrow {
+  transform: translateX(4px);
+}
+.aa-on-dark .aa-link {
+  color: var(--aa-white);
+}
+.aa-on-dark .aa-link:hover {
+  color: var(--aa-accent-on-dark);
+}

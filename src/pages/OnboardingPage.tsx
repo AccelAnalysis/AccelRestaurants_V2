@@ -17,7 +17,6 @@ import {
   Check,
   X
 } from 'lucide-react';
-import logo from '../assets/logo.png';
 
 export const OnboardingPage = () => {
   const navigate = useNavigate();
@@ -354,8 +353,8 @@ export const OnboardingPage = () => {
       {/* Simple Header */}
       <header className="glass border-b-0 flex flex-wrap gap-4 items-center p-4 sm:px-8">
         <div className="flex items-center gap-2">
-          <img src={logo} alt="AccelRestaurants" className="h-6 w-auto object-contain" />
-          <span className="text-xl font-bold text-primary">AccelRestaurants</span>
+          <img src="/brand/accel-digitaldisplays-a.png" alt="Accel DigitalDisplays" className="h-7 w-auto object-contain" />
+          <span className="text-xl font-bold text-primary">Accel DigitalDisplays</span>
         </div>
         <nav aria-label="Setup progress" className="text-sm w-full md:w-auto md:ml-auto">
           <p className="mb-2">Step {step} of 4</p>

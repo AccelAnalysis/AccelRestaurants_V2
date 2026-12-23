@@ -1,0 +1,210 @@
+/* ==========================================================================
+   Accel DigitalDisplays — Direction A Marketing & Entry Surfaces
+   Scoped to .dd-marketing so internal app & live TV player routes stay isolated.
+   ========================================================================== */
+
+.dd-marketing {
+  font-family: var(--aa-font-sans);
+  color: var(--aa-ink);
+  background: var(--aa-white);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dd-marketing h1,
+.dd-marketing h2,
+.dd-serif {
+  font-family: var(--aa-font-serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.dd-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Adaptive Direction A Header */
+.dd-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--aa-header-h);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  transition: background var(--aa-dur-base) var(--aa-ease),
+              border-color var(--aa-dur-base) var(--aa-ease),
+              color var(--aa-dur-base) var(--aa-ease);
+  border-bottom: 1px solid transparent;
+}
+
+.dd-header--transparent {
+  background: linear-gradient(180deg, rgba(7, 11, 20, 0.72) 0%, rgba(7, 11, 20, 0) 100%);
+  color: var(--aa-white);
+}
+
+.dd-header--solid {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  color: var(--aa-ink);
+  border-bottom-color: var(--aa-hairline-light);
+}
+
+.dd-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.dd-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.dd-brand-mark {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+
+.dd-brand-name {
+  font-family: var(--aa-font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dd-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.dd-nav a {
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  opacity: 0.86;
+  transition: opacity var(--aa-dur-fast) var(--aa-ease), color var(--aa-dur-fast) var(--aa-ease);
+}
+
+.dd-nav a:hover {
+  opacity: 1;
+  color: var(--aa-accent);
+}
+
+.dd-header--transparent .dd-nav a:hover {
+  color: var(--aa-accent-on-dark);
+}
+
+/* Dark Band with 26.5deg architectural fold hairline + cropped A-mark watermark */
+.dd-band-obsidian {
+  position: relative;
+  background: var(--aa-obsidian);
+  color: var(--aa-ink-on-dark);
+  overflow: hidden;
+}
+
+.dd-band-obsidian::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    116.5deg,
+    transparent 62%,
+    rgba(245, 158, 11, 0.12) 62%,
+    rgba(245, 158, 11, 0.12) calc(62% + 1px),
+    transparent calc(62% + 1px)
+  );
+  pointer-events: none;
+}
+
+.dd-watermark {
+  position: absolute;
+  right: -6%;
+  bottom: -14%;
+  width: min(560px, 55vw);
+  opacity: 0.055;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dd-band-white {
+  background: var(--aa-white);
+  color: var(--aa-ink);
+}
+
+.dd-band-stone {
+  background: var(--aa-stone);
+  color: var(--aa-ink);
+}
+
+/* Hero */
+.dd-hero {
+  position: relative;
+  min-height: min(92vh, 860px);
+  display: flex;
+  align-items: flex-end;
+  padding-top: calc(var(--aa-header-h) + 48px);
+  padding-bottom: clamp(56px, 7vw, 96px);
+  background: var(--aa-obsidian);
+  color: var(--aa-white);
+  overflow: hidden;
+}
+
+.dd-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.48;
+}
+
+.dd-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 11, 20, 0.92) 0%,
+    rgba(7, 11, 20, 0.68) 54%,
+    rgba(7, 11, 20, 0.34) 100%
+  ),
+  linear-gradient(180deg, rgba(7, 11, 20, 0.55) 0%, rgba(7, 11, 20, 0.15) 45%, rgba(7, 11, 20, 0.92) 100%);
+}
+
+/* Hairline Dividers & Lists */
+.dd-rule-top {
+  border-top: 1px solid var(--aa-hairline-light);
+}
+
+.dd-rule-top-dark {
+  border-top: 1px solid var(--aa-hairline-dark);
+}
+
+.dd-accent-rule {
+  display: block;
+  width: 48px;
+  height: 2px;
+  background: var(--aa-accent);
+}
+
+.dd-band-obsidian .dd-accent-rule {
+  background: var(--aa-accent-on-dark);
+}
+
+@media (max-width: 900px) {
+  .dd-nav-desktop {
+    display: none;
+  }
+}
