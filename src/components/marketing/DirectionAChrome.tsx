@@ -1,26 +1,195 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   transparentOverHero?: boolean;
 }
 
+type MegaKey = 'capabilities' | 'pricing';
+
+interface MegaConfig {
+  title: string;
+  desc: string;
+  ctaLabel: string;
+  ctaTo: string;
+  items: { title: string; desc: string; to: string }[];
+}
+
+/* Unified Direction A mega-menu content — self-serve DigitalDisplays only (no design services). */
+const MEGA_MENUS: Record<MegaKey, MegaConfig> = {
+  capabilities: {
+    title: 'Built for multi-screen hospitality & retail',
+    desc: 'Design, schedule, and publish digital menu boards and playlists across every dining room from one browser.',
+    ctaLabel: 'Explore capabilities',
+    ctaTo: '/#capabilities',
+    items: [
+      {
+        title: 'Menu boards & playlists',
+        desc: 'Build polished boards and looping playlists, then schedule dayparts automatically.',
+        to: '/#capabilities',
+      },
+      {
+        title: 'Multi-location sync & scheduling',
+        desc: 'Keep one counter or twenty dining rooms aligned with scheduled, location-aware updates.',
+        to: '/#capabilities',
+      },
+      {
+        title: 'Instant price & item updates',
+        desc: 'Change prices, mark items out of stock, and publish seasonal specials in seconds.',
+        to: '/#capabilities',
+      },
+      {
+        title: 'Smart TV & signage hardware',
+        desc: 'Pair any Smart TV, media stick, tablet, or commercial panel from the browser.',
+        to: '/display',
+      },
+    ],
+  },
+  pricing: {
+    title: 'Transparent self-serve screen pricing',
+    desc: 'Begin on Free with one screen, then scale per screen with self-serve billing and zero installation fees.',
+    ctaLabel: 'View plans',
+    ctaTo: '/pricing',
+    items: [
+      {
+        title: 'Per-screen plans',
+        desc: 'Simple monthly plans priced by screen, with clear limits and no hidden fees.',
+        to: '/pricing',
+      },
+      {
+        title: 'Free 14-day trial',
+        desc: 'Create your account and start a free 14-day trial with no credit card required.',
+        to: '/onboarding',
+      },
+      {
+        title: 'Multi-location rollouts',
+        desc: 'Add screens and locations as you grow, managed from one account.',
+        to: '/pricing',
+      },
+      {
+        title: 'Account sign-in',
+        desc: 'Return to your publishing desk to manage screens, playlists, and billing.',
+        to: '/login',
+      },
+    ],
+  },
+};
+
 export const DirectionAHeader = ({ transparentOverHero = false }: HeaderProps) => {
   const [scrolled, setScrolled] = useState(!transparentOverHero);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openMega, setOpenMega] = useState<MegaKey | null>(null);
+  const closeTimer = useRef<number | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const triggerRefs = useRef<Partial<Record<MegaKey, HTMLAnchorElement | null>>>({});
+  const location = useLocation();
+  // Set while Escape returns focus to the trigger, so the focus handler does not reopen the panel.
+  const suppressFocusOpen = useRef(false);
 
   useEffect(() => {
     if (!transparentOverHero) return;
     const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [transparentOverHero]);
 
-  const isSolid = scrolled || menuOpen || !transparentOverHero;
+  // Close menus on route change
+  useEffect(() => {
+    setOpenMega(null);
+    setMenuOpen(false);
+  }, [location.pathname, location.hash, location.key]);
+
+  // Escape + outside click close the mega-menu
+  useEffect(() => {
+    if (!openMega) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const key = openMega;
+        setOpenMega(null);
+        suppressFocusOpen.current = true;
+        triggerRefs.current[key]?.focus();
+        suppressFocusOpen.current = false;
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpenMega(null);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [openMega]);
+
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = (delay = 180) => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpenMega(null), delay);
+  };
+  const showMega = (key: MegaKey) => {
+    cancelClose();
+    setOpenMega(key);
+  };
+
+  const isSolid = scrolled || menuOpen || !!openMega || !transparentOverHero;
+  const mega = openMega ? MEGA_MENUS[openMega] : null;
+
+  const megaTrigger = (key: MegaKey, label: string, to: string) => (
+    <div
+      className={`dd-nav-item${openMega === key ? ' is-open' : ''}`}
+      onMouseEnter={() => showMega(key)}
+      onMouseLeave={() => scheduleClose(180)}
+    >
+      <Link
+        to={to}
+        ref={(el) => {
+          triggerRefs.current[key] = el;
+        }}
+        className="dd-nav-link"
+        aria-haspopup="true"
+        aria-expanded={openMega === key}
+        aria-controls="dd-mega-panel"
+        onFocus={() => {
+          if (!suppressFocusOpen.current) showMega(key);
+        }}
+        onClick={(e) => {
+          // Touch on a wide viewport: first activation opens the panel, second follows the link.
+          if (openMega !== key && window.matchMedia('(hover: none)').matches) {
+            e.preventDefault();
+            showMega(key);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            showMega(key);
+            window.setTimeout(() => {
+              headerRef.current?.querySelector<HTMLElement>('#dd-mega-panel a')?.focus();
+            }, 0);
+          }
+        }}
+      >
+        {label}
+      </Link>
+    </div>
+  );
 
   return (
-    <header className={`dd-header ${isSolid ? 'dd-header--solid' : 'dd-header--transparent'}`}>
+    <header
+      ref={headerRef}
+      className={`dd-header ${isSolid ? 'dd-header--solid' : 'dd-header--transparent'}${openMega ? ' dd-header--mega-open' : ''}`}
+      onBlur={(e) => {
+        if (openMega && !e.currentTarget.contains(e.relatedTarget as Node)) setOpenMega(null);
+      }}
+    >
       <div className="aa-container dd-header-inner">
         <Link to="/" className="dd-brand-link" aria-label="Accel DigitalDisplays Home">
           <img
@@ -32,12 +201,16 @@ export const DirectionAHeader = ({ transparentOverHero = false }: HeaderProps) =
         </Link>
 
         <nav className="dd-nav dd-nav-desktop" aria-label="Primary">
-          <Link to="/#capabilities">Capabilities</Link>
-          <Link to="/pricing">Pricing</Link>
-          <Link to="/display">TV activation</Link>
-          <a href="https://accelanalysis.com" target="_blank" rel="noopener noreferrer">
-            Accel Analysis ↗
-          </a>
+          {megaTrigger('capabilities', 'Capabilities', '/#capabilities')}
+          {megaTrigger('pricing', 'Pricing', '/pricing')}
+          <div className="dd-nav-item">
+            <Link to="/display" className="dd-nav-link">TV activation</Link>
+          </div>
+          <div className="dd-nav-item">
+            <a href="https://accelanalysis.com" target="_blank" rel="noopener noreferrer" className="dd-nav-link">
+              Accel Analysis ↗
+            </a>
+          </div>
         </nav>
 
         <div className="dd-nav dd-nav-desktop" style={{ gap: '16px' }}>
@@ -60,6 +233,37 @@ export const DirectionAHeader = ({ transparentOverHero = false }: HeaderProps) =
         >
           {menuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
+      </div>
+
+      {/* Full-width Direction A mega-menu panel (desktop) */}
+      <div
+        id="dd-mega-panel"
+        className={`dd-mega-panel${mega ? ' is-open' : ''}`}
+        aria-hidden={!mega}
+        onMouseEnter={cancelClose}
+        onMouseLeave={() => scheduleClose(140)}
+      >
+        {mega && (
+          <div className="aa-container">
+            <div className="dd-mega-grid">
+              <div className="dd-mega-lead">
+                <h3>{mega.title}</h3>
+                <p>{mega.desc}</p>
+                <Link to={mega.ctaTo} className="aa-link dd-mega-cta" onClick={() => setOpenMega(null)}>
+                  <span>{mega.ctaLabel}</span> <span className="arrow" aria-hidden="true">→</span>
+                </Link>
+              </div>
+              <div className="dd-mega-cols">
+                {mega.items.map((item) => (
+                  <Link key={item.title} to={item.to} className="dd-mega-item" onClick={() => setOpenMega(null)}>
+                    <span className="dd-mega-item-title">{item.title}</span>
+                    <span className="dd-mega-item-desc">{item.desc}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {menuOpen && (

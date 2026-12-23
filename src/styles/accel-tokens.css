@@ -59,6 +59,30 @@
   --aa-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --aa-dur-fast: 0.2s;
   --aa-dur-base: 0.35s;
+
+  /* Hero Brightness Standard — +30% Brightened Direction A Baseline (locked Dec 23, 2026)
+     Media: brightness(1.30) with a light contrast/saturation trim, full opacity.
+     Scrim: directional Obsidian veils lifted from the pre-brightening alphas
+     (0.91 / 0.56 / 0.26 horizontal, 0.30 / 0.78 vertical). */
+  --aa-hero-media-filter: brightness(1.30) contrast(1.04) saturate(1.08);
+  --aa-hero-media-opacity: 1;
+  --aa-hero-scrim-inline-start: rgba(7, 11, 20, 0.72);
+  --aa-hero-scrim-inline-mid: rgba(7, 11, 20, 0.38);
+  --aa-hero-scrim-inline-end: rgba(7, 11, 20, 0.14);
+  --aa-hero-scrim-block-start: rgba(7, 11, 20, 0.16);
+  --aa-hero-scrim-block-end: rgba(7, 11, 20, 0.56);
+  --aa-hero-scrim:
+    linear-gradient(90deg, var(--aa-hero-scrim-inline-start) 0%, var(--aa-hero-scrim-inline-mid) 50%, var(--aa-hero-scrim-inline-end) 100%),
+    linear-gradient(180deg, var(--aa-hero-scrim-block-start) 0%, var(--aa-hero-scrim-block-end) 100%);
+  --aa-hero-headline-shadow: 0 2px 24px rgba(7, 11, 20, 0.35);
+  --aa-hero-sub-color: rgba(255, 255, 255, 0.90);
+  --aa-hero-sub-shadow: 0 1px 16px rgba(7, 11, 20, 0.32);
+
+  /* Unified Direction A Mega-Menu Navigation Standard (locked Dec 23, 2026) */
+  --aa-mega-bg: #FFFFFF;
+  --aa-mega-pad: 48px 0 56px;
+  --aa-mega-shadow: 0 24px 48px rgba(7, 11, 20, 0.12);
+  --aa-mega-dur: 200ms;
 }
 
 /* Sub-Brand Accent Overrides — Chassis stays locked; only signature accent swaps */

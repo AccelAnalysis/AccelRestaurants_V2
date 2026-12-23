@@ -168,19 +168,25 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
-  opacity: 0.48;
+  /* +30% Direction A hero brightness standard (shared tokens) */
+  opacity: var(--aa-hero-media-opacity, 1);
+  filter: var(--aa-hero-media-filter, brightness(1.30) contrast(1.04) saturate(1.08));
 }
 
 .dd-hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(7, 11, 20, 0.92) 0%,
-    rgba(7, 11, 20, 0.68) 54%,
-    rgba(7, 11, 20, 0.34) 100%
-  ),
-  linear-gradient(180deg, rgba(7, 11, 20, 0.55) 0%, rgba(7, 11, 20, 0.15) 45%, rgba(7, 11, 20, 0.92) 100%);
+  background: var(--aa-hero-scrim,
+    linear-gradient(90deg, rgba(7, 11, 20, 0.72) 0%, rgba(7, 11, 20, 0.38) 50%, rgba(7, 11, 20, 0.14) 100%),
+    linear-gradient(180deg, rgba(7, 11, 20, 0.16) 0%, rgba(7, 11, 20, 0.56) 100%));
+}
+
+.dd-hero h1 {
+  text-shadow: var(--aa-hero-headline-shadow, 0 2px 24px rgba(7, 11, 20, 0.35));
+}
+
+.dd-hero p {
+  text-shadow: var(--aa-hero-sub-shadow, 0 1px 16px rgba(7, 11, 20, 0.32));
 }
 
 /* Hairline Dividers & Lists */
@@ -206,5 +212,162 @@
 @media (max-width: 900px) {
   .dd-nav-desktop {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   Unified Direction A Full-Width Mega-Menu (matches accelanalysis.com)
+   ========================================================================== */
+.dd-header {
+  z-index: 200;
+}
+
+.dd-header--mega-open {
+  background: var(--aa-white);
+  backdrop-filter: none;
+  color: var(--aa-ink);
+  border-bottom-color: var(--aa-hairline-light);
+}
+
+.dd-nav-desktop.dd-nav {
+  align-self: stretch;
+}
+
+.dd-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+}
+
+.dd-nav .dd-nav-item > a.dd-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+  transition: color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  white-space: nowrap;
+}
+
+.dd-nav .dd-nav-item > a.dd-nav-link:hover,
+.dd-nav .dd-nav-item.is-open > a.dd-nav-link {
+  opacity: 1;
+  border-bottom-color: var(--aa-accent);
+}
+
+.dd-header--transparent .dd-nav .dd-nav-item > a.dd-nav-link:hover {
+  border-bottom-color: var(--aa-accent-on-dark);
+}
+
+.dd-mega-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 190;
+  background: var(--aa-mega-bg, #FFFFFF);
+  color: var(--aa-ink);
+  border-bottom: 1px solid var(--aa-hairline-light);
+  box-shadow: var(--aa-mega-shadow, 0 24px 48px rgba(7, 11, 20, 0.12));
+  padding: var(--aa-mega-pad, 48px 0 56px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity var(--aa-mega-dur, 200ms) var(--aa-ease),
+              transform var(--aa-mega-dur, 200ms) var(--aa-ease),
+              visibility var(--aa-mega-dur, 200ms);
+}
+
+.dd-mega-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.dd-mega-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.dd-mega-lead h3 {
+  margin: 0 0 12px;
+  font-family: var(--aa-font-serif);
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--aa-ink);
+}
+
+.dd-mega-lead p {
+  margin: 0 0 20px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--aa-muted);
+}
+
+.dd-mega-cta {
+  border-bottom: 1px solid var(--aa-accent);
+  padding-bottom: 2px;
+}
+
+.dd-mega-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  padding-top: 6px;
+}
+
+.dd-mega-item,
+.dd-mega-panel a.dd-mega-item {
+  display: block;
+  text-decoration: none !important;
+  padding: 16px 0;
+  border-top: 1px solid var(--aa-hairline-light);
+  transition: border-color 160ms ease;
+}
+
+.dd-mega-item:hover,
+.dd-mega-item:focus-visible {
+  border-top-color: var(--aa-accent);
+}
+
+.dd-mega-item-title {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--aa-ink);
+  margin-bottom: 6px;
+  transition: color 160ms ease;
+}
+
+.dd-mega-item:hover .dd-mega-item-title {
+  color: var(--aa-accent);
+}
+
+.dd-mega-item-desc {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--aa-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .dd-mega-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .dd-mega-panel {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-mega-panel {
+    transition: none;
   }
 }

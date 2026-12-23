@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { useConfigStore } from '../store/useConfigStore';
 import { PLAN_CONFIGS, type PlanType, type PlanLimits } from '../lib/plans';
@@ -52,6 +52,17 @@ export const LandingPage = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const location = useLocation();
+
+  // Scroll to in-page sections linked from the header and mega-menu (e.g. /#capabilities).
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = decodeURIComponent(location.hash.slice(1));
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, location.key]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,7 +119,7 @@ export const LandingPage = () => {
               style={{
                 fontSize: 'var(--aa-text-lead)',
                 lineHeight: 1.6,
-                color: 'var(--aa-muted-on-dark)',
+                color: 'var(--aa-hero-sub-color, rgba(255, 255, 255, 0.90))',
               }}
             >
               Design, schedule, and run commercial digital displays across every dining room from one browser—with zero proprietary hardware and instant updates.
@@ -126,19 +137,19 @@ export const LandingPage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 mt-14 pt-8 dd-rule-top-dark">
             <div>
               <p className="m-0 text-2xl sm:text-3xl font-semibold text-white dd-tabular">Under 5 minutes</p>
-              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-muted-on-dark)' }}>
+              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-hero-sub-color, rgba(255, 255, 255, 0.90))' }}>
                 From account creation to first live TV screen
               </p>
             </div>
             <div>
               <p className="m-0 text-2xl sm:text-3xl font-semibold text-white dd-tabular">Any browser</p>
-              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-muted-on-dark)' }}>
+              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-hero-sub-color, rgba(255, 255, 255, 0.90))' }}>
                 Smart TVs, media sticks, tablets, and commercial panels
               </p>
             </div>
             <div>
               <p className="m-0 text-2xl sm:text-3xl font-semibold text-white dd-tabular">Instant sync</p>
-              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-muted-on-dark)' }}>
+              <p className="m-0 mt-1 text-sm" style={{ color: 'var(--aa-hero-sub-color, rgba(255, 255, 255, 0.90))' }}>
                 Price changes and specials publish live across locations
               </p>
             </div>
@@ -147,7 +158,7 @@ export const LandingPage = () => {
       </section>
 
       {/* Pure White Editorial Split Band */}
-      <section id="capabilities" className="dd-band-white" style={{ padding: 'var(--aa-band-pad) 0' }}>
+      <section id="capabilities" className="dd-band-white" style={{ padding: 'var(--aa-band-pad) 0', scrollMarginTop: 'var(--aa-header-h)' }}>
         <div className="aa-container">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <div className="lg:col-span-5 space-y-6">
