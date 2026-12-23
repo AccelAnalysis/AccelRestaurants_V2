@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { useConfigStore } from '../store/useConfigStore';
-import type { PlanType } from '../lib/plans';
+import { PLAN_CONFIGS, type PlanType } from '../lib/plans';
 
 const CAPABILITIES = [
   {
@@ -25,7 +25,8 @@ const CAPABILITIES = [
 const FEATURED_PLANS: PlanType[] = ['Free', 'Basic', 'Growth', 'Enterprise'];
 
 export const LandingPage = () => {
-  const planConfigs = useConfigStore((state) => state.planConfigs);
+  const rawPlanConfigs = useConfigStore((state) => state.planConfigs);
+  const planConfigs = { ...PLAN_CONFIGS, ...rawPlanConfigs };
 
   return (
     <div className="dd-marketing">

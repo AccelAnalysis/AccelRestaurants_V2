@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useConfigStore } from '../store/useConfigStore';
-import type { PlanType, PlanLimits } from '../lib/plans';
+import { PLAN_CONFIGS, type PlanType, type PlanLimits } from '../lib/plans';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { CinematicPlanBenefits } from '../components/cinematic/CinematicPlanBenefits';
 
@@ -29,7 +29,8 @@ const FAQS = [
 
 export const PricingPage = () => {
   const navigate = useNavigate();
-  const planConfigs = useConfigStore((state) => state.planConfigs);
+  const rawPlanConfigs = useConfigStore((state) => state.planConfigs);
+  const planConfigs = useMemo(() => ({ ...PLAN_CONFIGS, ...rawPlanConfigs }), [rawPlanConfigs]);
   const [screens, setScreens] = useState(1);
   const [seats, setSeats] = useState(1);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
