@@ -105,7 +105,7 @@ export const DashboardOverview = () => {
     <div className="p-8">
       <div className="mb-8">
         <h2 className="text-3xl font-bold text-text mb-2">Dashboard Overview</h2>
-        <p className="text-text-muted">Welcome back to AccelRestaurants Admin</p>
+        <p className="text-text-muted">Welcome back to Accel DigitalDisplays</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">

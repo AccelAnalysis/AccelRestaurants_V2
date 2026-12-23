@@ -21,22 +21,22 @@ export const ARTICLES: Article[] = [
     id: 'terms-of-service',
     title: 'Terms of Service',
     category: 'Legal',
-    description: 'The terms and conditions for using AccelRestaurants.',
+    description: 'The terms and conditions for using Accel DigitalDisplays.',
     content: `
       <h2>Terms of Service</h2>
       <p>Last Updated: January 1, 2024</p>
       
       <h3>1. Acceptance of Terms</h3>
-      <p>By accessing and using AccelRestaurants, you accept and agree to be bound by the terms and provision of this agreement.</p>
+      <p>By accessing and using Accel DigitalDisplays, you accept and agree to be bound by the terms and provision of this agreement.</p>
       
       <h3>2. Use License</h3>
-      <p>Permission is granted to temporarily download one copy of the materials (information or software) on AccelRestaurants' website for personal, non-commercial transitory viewing only.</p>
+      <p>Permission is granted to temporarily download one copy of the materials (information or software) on Accel DigitalDisplays' website for personal, non-commercial transitory viewing only.</p>
       
       <h3>3. Disclaimer</h3>
-      <p>The materials on AccelRestaurants' website are provided "as is". AccelRestaurants makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.</p>
+      <p>The materials on Accel DigitalDisplays' website are provided "as is". Accel DigitalDisplays makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.</p>
       
       <h3>4. Limitations</h3>
-      <p>In no event shall AccelRestaurants or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on AccelRestaurants' website.</p>
+      <p>In no event shall Accel DigitalDisplays or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on Accel DigitalDisplays' website.</p>
     `,
     lastUpdated: '2024-01-01'
   },
@@ -67,7 +67,7 @@ export const ARTICLES: Article[] = [
     description: 'Learn how to create, edit, and save your first digital signage slide.',
     content: `
       <h2>Introduction</h2>
-      <p>Welcome to AccelRestaurants! Creating your first slide is easy and intuitive. Follow these steps to get started.</p>
+      <p>Welcome to Accel DigitalDisplays! Creating your first slide is easy and intuitive. Follow these steps to get started.</p>
       
       <h3>Step 1: Navigate to Slides</h3>
       <p>Click on the "Slides" tab in the left sidebar. This will take you to your slide library.</p>
@@ -143,7 +143,7 @@ export const ARTICLES: Article[] = [
     description: 'Connect a new physical display to your account.',
     content: `
       <h2>Pairing Process</h2>
-      <p>1. Open the AccelRestaurants Player App on your TV/Display.</p>
+      <p>1. Open the Accel DigitalDisplays Player App on your TV/Display.</p>
       <p>2. You will see a 6-digit pairing code.</p>
       <p>3. Go to "Screens" in your dashboard and click "New Screen".</p>
       <p>4. Enter the code and give your screen a name.</p>

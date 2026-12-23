@@ -25,7 +25,7 @@ export const PrivacyPolicy = () => {
             </div>
 
             <p>
-              This Privacy Policy explains how <strong>Accel Analysis, LLC</strong> and its brands and affiliated entities, including <strong>AccelRestaurants</strong> (collectively, “<strong>Company</strong>,” “<strong>we</strong>,” “<strong>us</strong>,” “<strong>our</strong>”), collect, use, disclose, and protect information when you access or use our websites, applications, software, and related services (collectively, the “<strong>Services</strong>”).
+              This Privacy Policy explains how <strong>Accel Analysis, LLC</strong> and its brands and affiliated entities, including <strong>Accel DigitalDisplays</strong> (collectively, “<strong>Company</strong>,” “<strong>we</strong>,” “<strong>us</strong>,” “<strong>our</strong>”), collect, use, disclose, and protect information when you access or use our websites, applications, software, and related services (collectively, the “<strong>Services</strong>”).
             </p>
             <p>
               By using the Services, you agree to the practices described in this Privacy Policy. If you do not agree, do not use the Services.
@@ -237,7 +237,7 @@ export const PrivacyPolicy = () => {
 
             <section>
               <h2 className="text-xl font-bold mb-4">15) Contact Us</h2>
-              <p><strong>Accel Analysis Business Solutions / AccelRestaurants</strong></p>
+              <p><strong>Accel Analysis Business Solutions / Accel DigitalDisplays</strong></p>
               <p><strong>Privacy Contact Email:</strong> privacy@accelanalysis.com</p>
               <p><strong>Support Email:</strong> support@accelanalysis.com</p>
             </section>

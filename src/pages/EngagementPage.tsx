@@ -101,7 +101,7 @@ export function EngagementPage() {
       </>}
       {error && <div role="alert" className="mt-6 rounded-lg border border-red-500 p-4 text-text">{error}</div>}
       {notice && <p role="status" className="mt-4 text-sm">{notice}</p>}
-      <footer className="mt-10 pt-5 border-t border-surface-highlight text-sm text-text-muted">Powered by AccelRestaurants · <a href="/privacy" className="underline">Privacy</a></footer>
+      <footer className="mt-10 pt-5 border-t border-surface-highlight text-sm text-text-muted">Powered by Accel DigitalDisplays · <a href="/privacy" className="underline">Privacy</a></footer>
     </div>
   </main>;
 }

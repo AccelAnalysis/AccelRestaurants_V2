@@ -21,7 +21,7 @@ export const HelpPage = () => {
       id: 'getting-started',
       title: 'Getting Started',
       icon: <Rocket className="text-primary" size={24} />,
-      description: 'Learn the basics of AccelRestaurants',
+      description: 'Learn the basics of Accel DigitalDisplays',
       articles: [
         { title: 'Creating your first slide', link: '#' },
         { title: 'Understanding the Dashboard', link: '#' },

@@ -163,3 +163,18 @@ body {
 
 /* The onboarding sign-in link sits in a div, not a paragraph. Do not rely on color alone. */
 .app-ui a[href="/login"]:not(.ui-button):not(.signage-content *) { text-decoration: underline; text-underline-offset: .2em; }
+
+/* Direction A alignment for the signed-in app shell (scoped to .app-ui; TV player routes are outside .app-ui). */
+.app-ui {
+  font-family: var(--aa-font-sans, 'Plus Jakarta Sans', Inter, system-ui, sans-serif);
+}
+.app-ui .admin-shell-header {
+  background-color: var(--aa-charcoal, #0F1624);
+  border-bottom-color: var(--aa-hairline-dark, rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 -2px 0 var(--aa-brand-displays-dark, #F59E0B);
+}
+.app-ui .admin-shell-brand {
+  font-family: var(--aa-font-sans, 'Plus Jakarta Sans', Inter, system-ui, sans-serif);
+  letter-spacing: -0.01em;
+  color: var(--aa-white, #FFFFFF);
+}

@@ -49,7 +49,7 @@ export const ActivateDisplayDialog = ({
   };
 
   return (
-    <AccessibleDialog title="Activate display" description="Connect the browser code shown on a TV to one logical AccelRestaurants screen." onClose={onClose} busy={busy}>
+    <AccessibleDialog title="Activate display" description="Connect the browser code shown on a TV to one logical Accel DigitalDisplays screen." onClose={onClose} busy={busy}>
       <div className="space-y-5">
         <div>
           <label htmlFor="display-activation-code" className="block text-sm font-medium mb-2">Activation code</label>

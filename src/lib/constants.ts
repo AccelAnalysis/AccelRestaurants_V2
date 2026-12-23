@@ -1,5 +1,5 @@
 /**
- * Global constants for the AccelRestaurants application.
+ * Global constants for the Accel DigitalDisplays application.
  */
 
 // In a real multi-tenant application, this would be determined by the user's authenticated context.

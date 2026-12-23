@@ -52,9 +52,9 @@ export const AdminShell = ({ children, account, banner }: { children: ReactNode;
   return <div className="min-h-screen bg-background text-text">
     <a className="skip-link" href="#admin-main">Skip to content</a>
     {banner}
-    <header className="sticky top-0 z-40 min-h-16 bg-surface border-b border-surface-highlight flex items-center gap-3 px-4 py-2" style={{ paddingTop: 'max(.5rem, env(safe-area-inset-top))' }}>
+    <header className="admin-shell-header sticky top-0 z-40 min-h-16 bg-surface border-b border-surface-highlight flex items-center gap-3 px-4 py-2" style={{ paddingTop: 'max(.5rem, env(safe-area-inset-top))' }}>
       {!desktop && <button type="button" className="ui-button ui-button-secondary" aria-label="Open navigation" aria-expanded={navigationOpen} aria-haspopup="dialog" onClick={() => setNavigationOpen(true)}><Menu size={22} aria-hidden="true" /></button>}
-      <img src="/brand/accel-digitaldisplays-a.png" alt="" className="h-7 w-auto" /><span className="text-base sm:text-lg font-semibold text-primary">Accel DigitalDisplays</span><ApplicationVolumeControl />
+      <img src="/brand/accel-digitaldisplays-a.png" alt="" className="h-7 w-auto" /><span className="admin-shell-brand text-base sm:text-lg font-semibold text-primary">Accel DigitalDisplays</span><ApplicationVolumeControl />
     </header>
     <div className="flex min-w-0">
       {desktop && <aside className="w-60 shrink-0 p-4 border-r border-surface-highlight space-y-6">{navigation}{account}</aside>}

@@ -1,5 +1,5 @@
 /**
- * Central feature flags for AccelRestaurants.
+ * Central feature flags for Accel DigitalDisplays.
  *
  * Set DESIGN_SERVICES_ENABLED to true to re-enable the design-services
  * contracting marketplace, designer portal, and related admin controls.

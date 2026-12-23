@@ -338,7 +338,7 @@ export const MyAccountView = () => {
          </h3>
          <div className="bg-surface border border-surface-highlight rounded-lg p-6 shadow-sm">
             <p className="text-sm text-text-muted mb-4">
-              We value your input! Let us know how we can improve AccelRestaurants.
+              We value your input! Let us know how we can improve Accel DigitalDisplays.
             </p>
             <textarea 
               className="w-full bg-background border border-surface-highlight rounded p-3 text-sm text-text focus:border-primary focus:outline-none min-h-[100px] mb-4"

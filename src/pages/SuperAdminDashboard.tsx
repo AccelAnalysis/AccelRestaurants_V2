@@ -741,7 +741,7 @@ export const SuperAdminDashboard = () => {
       <FeedbackRegion feedback={feedback} onRetry={loadError ? () => void (activeTab === 'designers' ? fetchDesigners() : fetchOrgs()) : undefined} />
       {confirmation}
       {/* Header */}
-      <div className="bg-surface border-b border-surface-highlight px-4 sm:px-8 py-4">
+      <div className="admin-shell-header bg-surface border-b border-surface-highlight px-4 sm:px-8 py-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex flex-wrap items-center gap-3">
             <img src={logo} alt="Accel DigitalDisplays" className="h-8 w-auto object-contain" />

@@ -711,7 +711,7 @@ export const PlayerScreen = () => {
               </div>
 
               <div className="text-sm text-zinc-500">
-                Go to <strong>app.accelrestaurants.com/pair</strong>
+                Go to <strong>displays.accelanalysis.com</strong> and enter this PIN
               </div>
             </div>
           ) : (
@@ -858,7 +858,7 @@ export const PlayerScreen = () => {
       {/* Free Tier Watermark */}
       {organization?.plan === 'Free' && (
         <div className="absolute bottom-4 left-4 z-[60] bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10 flex items-center gap-2 pointer-events-none">
-          <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">Powered by AccelRestaurants</span>
+          <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">Powered by Accel DigitalDisplays</span>
         </div>
       )}
 
