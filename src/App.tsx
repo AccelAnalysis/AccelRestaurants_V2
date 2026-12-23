@@ -7,6 +7,8 @@ import { SuperAdminRoute } from './components/molecules/SuperAdminRoute';
 import { useAuthListener } from './hooks/useAuthListener';
 import { useConfigStore } from './store/useConfigStore';
 import { ApplicationSurface } from './components/molecules/ApplicationSurface';
+import { ErrorBoundary } from './components/atoms/ErrorBoundary';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 // Lazy load pages to split bundles
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
@@ -35,6 +37,7 @@ function App() {
   }, [fetchConfigs]);
 
   return (
+    <ErrorBoundary>
     <Router>
       <ApplicationSurface>
       <Suspense fallback={
@@ -49,6 +52,7 @@ function App() {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<Navigate to="/onboarding" replace />} />
           <Route path="/join" element={<JoinPage />} />
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -101,10 +105,12 @@ function App() {
               )
             }
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       </ApplicationSurface>
     </Router>
+    </ErrorBoundary>
   );
 }
 

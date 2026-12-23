@@ -396,20 +396,6 @@ export interface CommonTileStyleProperties {
   interactions?: TileInteraction[];
 }
 
-export interface BaseTextProperties {
-  fontSize?: number;
-  fontWeight?: number;
-  fontColor?: string;
-  textAlign?: 'left' | 'center' | 'right' | 'justify';
-  lineHeight?: number;
-  letterSpacing?: number;
-  fontFamily?: string;
-  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textShadow?: TextShadowProps;
-  backgroundColor?: string;
-}
-
 export interface BaseTextProperties extends CommonTileStyleProperties {
   fontSize?: number;
   fontWeight?: number;

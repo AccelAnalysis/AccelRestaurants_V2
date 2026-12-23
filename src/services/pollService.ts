@@ -44,14 +44,16 @@ export const PollService = {
   /**
    * Initialize a poll if it doesn't exist
    */
-  initializePoll: async (pollId: string, question: string, options: string[]) => {
+  initializePoll: async (pollId: string, question: string, options: string[], orgId?: string) => {
     if (!pollId) return;
 
     const docRef = doc(db, 'polls', pollId);
     const snap = await getDoc(docRef);
 
     if (!snap.exists()) {
+      if (!orgId) return; // Require orgId for creating new polls under hardened Firestore rules
       await setDoc(docRef, {
+        orgId,
         question,
         options,
         votes: {},

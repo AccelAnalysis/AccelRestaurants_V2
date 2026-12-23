@@ -1,42 +1,47 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-interface Props {
-  children?: ReactNode;
-  fallback?: ReactNode;
+interface ErrorBoundaryProps {
+  children: ReactNode;
 }
 
-interface State {
+interface ErrorBoundaryState {
   hasError: boolean;
-  error: Error | null;
 }
 
-export class ErrorBoundary extends Component<Props, State> {
-  public state: State = {
-    hasError: false,
-    error: null,
-  };
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Uncaught error:', error, errorInfo);
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('Unhandled application error:', error, info.componentStack);
   }
 
-  public render() {
+  render() {
     if (this.state.hasError) {
-      return this.props.fallback || (
-        <div className="p-4 border border-red-500 bg-red-50 text-red-700 rounded-md">
-          <h2 className="text-lg font-semibold mb-2">Something went wrong</h2>
-          <p className="text-sm opacity-80">{this.state.error?.message}</p>
-          <button 
-            onClick={() => this.setState({ hasError: false })}
-            className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-          >
-            Try again
-          </button>
-        </div>
+      return (
+        <main className="min-h-screen bg-background text-text flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-surface border border-surface-highlight rounded-lg p-6 text-center space-y-4">
+            <h1 className="text-2xl font-bold text-primary">Something went wrong</h1>
+            <p className="text-sm text-text-secondary">
+              An unexpected error interrupted this screen. Your saved data is safe.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload page
+              </button>
+              <a href="/" className="ui-button ui-button-secondary">
+                Return home
+              </a>
+            </div>
+          </div>
+        </main>
       );
     }
 

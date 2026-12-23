@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // Helper function to check org membership
     function isOrgMember(orgId) {
       return request.auth != null && (
@@ -23,7 +23,7 @@ service cloud.firestore {
 
     // Helper to check if user is Super Admin (Platform Admin)
     function isSuperAdmin() {
-      return request.auth != null && 
+      return request.auth != null &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('platformRole', '') == 'admin';
     }
@@ -41,22 +41,25 @@ service cloud.firestore {
       );
     }
 
-    // Helper to get max seats for a plan
-    function getMaxSeats(plan) {
-      return plan == 'Free' ? 1 
-           : plan == 'Basic' ? 1 
-           : plan == 'Growth' ? 2 
-           : plan == 'Enterprise' ? 5 
-           : 1; // Default
+    // Helper to get base max screens for a plan
+    function getBaseMaxScreens(plan) {
+      return plan == 'Free' ? 1
+           : plan == 'Basic' ? 1
+           : plan == 'Growth' ? 7
+           : plan == 'Enterprise' ? 25
+           : plan == 'Franchise' ? 9999
+           : 1;
     }
 
-    // Helper to get max screens for a plan
-    function getMaxScreens(plan) {
-      return plan == 'Free' ? 1 
-           : plan == 'Basic' ? 1 
-           : plan == 'Growth' ? 7 
-           : plan == 'Enterprise' ? 9999
-           : 1; // Default
+    // Helper to get effective max screens including purchased add-ons and custom limits
+    function getEffectiveMaxScreens(orgData) {
+      let plan = orgData.get('plan', 'Free');
+      let customLimits = orgData.get('customLimits', null);
+      let customScreens = customLimits is map ? customLimits.get('screens', null) : null;
+      let purchased = orgData.get('purchasedScreens', 0);
+      return customScreens is int
+        ? (customScreens < 0 ? 9999 : customScreens)
+        : (plan == 'Franchise' ? 9999 : getBaseMaxScreens(plan) + (purchased is int ? purchased : 0));
     }
 
     // System Configuration
@@ -64,7 +67,7 @@ service cloud.firestore {
       allow read: if true; // Allow public read for players to check limits
       allow write: if isSuperAdmin();
     }
-    
+
     match /system/general {
       allow read: if true;
       allow write: if isSuperAdmin();
@@ -72,23 +75,27 @@ service cloud.firestore {
 
     // Organizations Collection
     match /organizations/{orgId} {
-      // Allow authenticated users to list organizations (for signup/org resolution)
-      // Restrict individual org reads to members only
-      allow read: if (isOrgMember(orgId) || isSuperAdmin()) || (request.auth != null && orgId == null);
-      
+      allow read: if isOrgMember(orgId) || isSuperAdmin();
+
       // Organizations are provisioned by trusted backend code.
       allow create: if false;
-      
-      // Allow org members to update ONLY screenCount (+1/-1) and updatedAt.
-      // This is needed because screen creation/deletion uses a client-side transaction
-      // that increments/decrements screenCount on the org document.
-      function isScreenCountDeltaOnly() {
+
+      // Allow org members to increment screenCount (+1 up to plan limit) when creating a screen,
+      // and allow org admins to decrement screenCount (-1, never below 0) when deleting a screen.
+      function isScreenCountIncrementOnly() {
         let currentCount = resource.data.get('screenCount', 0);
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['screenCount', 'updatedAt'])
-          && (
-            request.resource.data.screenCount == currentCount + 1 ||
-            request.resource.data.screenCount == currentCount - 1
-          );
+          && request.resource.data.screenCount is int
+          && request.resource.data.screenCount == currentCount + 1
+          && currentCount < getEffectiveMaxScreens(resource.data);
+      }
+
+      function isScreenCountDecrementOnly() {
+        let currentCount = resource.data.get('screenCount', 0);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['screenCount', 'updatedAt'])
+          && request.resource.data.screenCount is int
+          && request.resource.data.screenCount >= 0
+          && request.resource.data.screenCount == currentCount - 1;
       }
 
       function isSafeOrgAdminUpdate() {
@@ -101,19 +108,19 @@ service cloud.firestore {
 
       // Billing, ownership, plan, and entitlement fields are backend/super-admin controlled.
       allow update: if isSuperAdmin() ||
-        (isOrgAdmin(orgId) && isSafeOrgAdminUpdate()) ||
-        (isOrgMember(orgId) && isScreenCountDeltaOnly());
-        
+        (isOrgAdmin(orgId) && (isSafeOrgAdminUpdate() || isScreenCountDecrementOnly())) ||
+        (isOrgMember(orgId) && isScreenCountIncrementOnly());
+
       allow delete: if isSuperAdmin() || (request.auth != null && resource.data.ownerId == request.auth.uid);
 
-      // Locations Subcollection (Public for Player)
+      // Locations Subcollection (Public get for Player)
       match /locations/{locationId} {
         allow get: if true;
         allow list: if isOrgMember(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId);
       }
-      
-      // Location Groups Subcollection (Public for Player logic if needed, safe to expose)
+
+      // Location Groups Subcollection (Public get for Player logic)
       match /location_groups/{groupId} {
         allow get: if true;
         allow list: if isOrgMember(orgId) || isSuperAdmin();
@@ -126,18 +133,24 @@ service cloud.firestore {
         allow write: if isOrgAdmin(orgId);
       }
 
-      // Invites Subcollection
+      // Invites Subcollection (Admin only)
       match /invites/{inviteId} {
         allow read, write: if isOrgAdmin(orgId);
       }
 
-      // Audit Logs
+      // Audit Logs (Admin read only, server write only)
       match /auditLogs/{logId} {
         allow read: if isOrgAdmin(orgId);
-        allow write: if false; // Only server-side writes
+        allow write: if false;
+      }
+
+      // Cinematic starter idempotency receipts (server managed)
+      match /cinematic_starts/{receiptId} {
+        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        allow write: if false;
       }
     }
-    
+
     // Public Organizations (Safe Mirror)
     match /public_organizations/{orgId} {
       allow get: if true;
@@ -145,28 +158,19 @@ service cloud.firestore {
       allow write: if false; // Only managed by Cloud Functions
     }
 
-    // Sub-collections under organizations (Legacy/Nested support)
-    match /organizations/{orgId}/{document=**} {
-      allow read: if isOrgMember(orgId);
-      // Specific nested collection rules above grant the writes that are intended.
-      allow write: if false;
-    }
-    
     // Root-level Collections (Active App Usage)
-    
+
     // Screens
     match /screens/{screenId} {
       // Allow public get for player (requires ID), but restrict list to members or super admins
       allow get: if true;
       allow list: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if isSuperAdmin() || (isOrgMember(request.resource.data.orgId) && (
-        // Check screen limits based on Org plan
-        // Note: This relies on the org document having a valid screenCount and plan
-        get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.plan == 'Enterprise' ||
-        get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.screenCount < getMaxScreens(get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.plan)
+        get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data.get('screenCount', 0)
+          < getEffectiveMaxScreens(get(/databases/$(database)/documents/organizations/$(request.resource.data.orgId)).data)
       ));
       allow update: if isSuperAdmin() || (isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId);
-      allow delete: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow delete: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
     }
 
     // Menus
@@ -190,15 +194,15 @@ service cloud.firestore {
     match /slides/{slideId} {
       allow get: if true;
       allow list: if isOrgMember(resource.data.orgId) || isSuperAdmin();
-      allow create: if isOrgMember(request.resource.data.orgId) &&
-        canUseCinematicMotion(request.resource.data.orgId, request.resource.data);
+      allow create: if isSuperAdmin() || (isOrgMember(request.resource.data.orgId) &&
+        canUseCinematicMotion(request.resource.data.orgId, request.resource.data));
       // A downgrade must not prevent price/text edits to an existing design.
       // Existing motion is retained in the document, but the player renders static.
-      allow update: if isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId && (
+      allow update: if isSuperAdmin() || (isOrgMember(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId && (
         canUseCinematicMotion(resource.data.orgId, request.resource.data) ||
         request.resource.data.get('particleConfig', null) == resource.data.get('particleConfig', null)
-      );
-      allow delete: if isOrgMember(resource.data.orgId);
+      ));
+      allow delete: if isSuperAdmin() || isOrgMember(resource.data.orgId);
     }
 
     // Campaigns
@@ -212,32 +216,40 @@ service cloud.firestore {
     // Templates Collection
     match /templates/{templateId} {
       // Read: Super Admin, Public, Creator, or Org Member
-      allow read: if isSuperAdmin() || 
-                   resource.data.isPublic == true || 
+      allow read: if isSuperAdmin() ||
+                   resource.data.isPublic == true ||
                    (request.auth != null && (
                      resource.data.createdBy == request.auth.uid ||
                      (resource.data.get('orgId', null) != null && isOrgMember(resource.data.orgId))
                    ));
-      
-      // Create: 
+
+      // Create:
       // - Super Admin can create any (including public)
       // - Users can create private/org templates (isPublic must be false)
       allow create: if request.auth != null && (
-        isSuperAdmin() || 
+        isSuperAdmin() ||
         (
-          request.resource.data.isPublic == false && 
+          request.resource.data.isPublic == false &&
           (
             request.resource.data.createdBy == request.auth.uid ||
             (request.resource.data.get('orgId', null) != null && isOrgMember(request.resource.data.orgId))
           )
         )
       );
-      
-      // Update/Delete:
-      // - Super Admin can manage all
-      // - Creator can manage their own
-      // - Org Admin can manage org templates
-      allow update, delete: if request.auth != null && (
+
+      // Update: non-SuperAdmins cannot flip isPublic to true
+      allow update: if request.auth != null && (
+        isSuperAdmin() || (
+          request.resource.data.isPublic == resource.data.isPublic &&
+          (
+            resource.data.createdBy == request.auth.uid ||
+            (resource.data.get('orgId', null) != null && isOrgAdmin(resource.data.orgId))
+          )
+        )
+      );
+
+      // Delete: Super Admin, Creator, or Org Admin
+      allow delete: if request.auth != null && (
         isSuperAdmin() ||
         resource.data.createdBy == request.auth.uid ||
         (resource.data.get('orgId', null) != null && isOrgAdmin(resource.data.orgId))
@@ -273,17 +285,10 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // Designers Collection
+    // Designers Collection (writes gated to SuperAdmin while DESIGN_SERVICES_ENABLED = false)
     match /designers/{designerId} {
-      allow read: if true;
-      allow create: if isSuperAdmin();
-      allow update: if isSuperAdmin() || (
-        request.auth != null && request.auth.uid == designerId &&
-        request.resource.data.diff(resource.data).changedKeys().hasOnly([
-          'displayName', 'bio', 'specialties', 'portfolioUrl', 'portfolioItems', 'rates', 'updatedAt'
-        ])
-      );
-      allow delete: if isSuperAdmin();
+      allow read: if isSuperAdmin() || (request.auth != null && request.auth.uid == designerId);
+      allow write: if isSuperAdmin();
     }
 
     // Designer Invites Collection
@@ -291,46 +296,22 @@ service cloud.firestore {
       allow read, write: if isSuperAdmin();
     }
 
-    // Design Jobs Collection
+    // Design Jobs Collection (writes gated to SuperAdmin while DESIGN_SERVICES_ENABLED = false; data preserved)
     match /designJobs/{jobId} {
-      // Org members of the creating org can read
-      // Assigned designer can read
-      // Super admin can read
       allow read: if request.auth != null && (
-        isOrgMember(resource.data.orgId) || 
-        resource.data.designerId == request.auth.uid || 
+        isOrgMember(resource.data.orgId) ||
+        resource.data.designerId == request.auth.uid ||
         isSuperAdmin()
       );
-      
-      // Creation by Org Admin
-      allow create: if isOrgAdmin(request.resource.data.orgId);
-      
-      // Updates
-      allow update: if request.auth != null && (
-        // Org Admin can update their own jobs
-        isOrgAdmin(resource.data.orgId) ||
-        // Assigned designer can update status to specific values (e.g. in_progress, review) - strict validation needed in prod
-        (resource.data.designerId == request.auth.uid) ||
-        // Super Admin
-        isSuperAdmin()
-      );
-      
-      // Submissions
+      allow write: if isSuperAdmin();
+
       match /submissions/{submissionId} {
         allow read: if request.auth != null && (
           isOrgMember(get(/databases/$(database)/documents/designJobs/$(jobId)).data.orgId) ||
           get(/databases/$(database)/documents/designJobs/$(jobId)).data.designerId == request.auth.uid ||
           isSuperAdmin()
         );
-        allow create: if request.auth != null && (
-          get(/databases/$(database)/documents/designJobs/$(jobId)).data.designerId == request.auth.uid
-        );
-        allow update: if request.auth != null && (
-          // Designer can update their own submission (e.g. fix typo before review)
-          get(/databases/$(database)/documents/designJobs/$(jobId)).data.designerId == request.auth.uid ||
-          // Org Admin can update status (approve/reject)
-          isOrgAdmin(get(/databases/$(database)/documents/designJobs/$(jobId)).data.orgId)
-        );
+        allow write: if isSuperAdmin();
       }
     }
 
@@ -358,15 +339,32 @@ service cloud.firestore {
     match /measurement_daily/{document=**} { allow read, write: if false; }
 
     // Polls Collection
+    // Polls are rendered on public screens and readable by ID. Creation/metadata edits require
+    // org membership; public guest updates may only increment vote counts by +1.
     match /polls/{pollId} {
-      // Polls are rendered on public screens and must be publicly readable
       allow get: if true;
       allow list: if false;
-      // Allow public creation/update for live polling interactions
-      allow create, update: if true;
-      allow delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (
+        request.auth != null &&
+        request.resource.data.get('orgId', null) != null &&
+        isOrgMember(request.resource.data.orgId)
+      );
+      allow update: if isSuperAdmin() || (
+        request.auth != null &&
+        resource.data.get('orgId', null) != null &&
+        isOrgMember(resource.data.orgId) &&
+        request.resource.data.orgId == resource.data.orgId
+      ) || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'totalVotes', 'lastVoteAt']) &&
+        request.resource.data.totalVotes is int &&
+        request.resource.data.totalVotes == resource.data.get('totalVotes', 0) + 1
+      );
+      allow delete: if isSuperAdmin() || (
+        request.auth != null &&
+        resource.data.get('orgId', null) != null &&
+        isOrgAdmin(resource.data.orgId)
+      );
     }
-
 
     // Realtime venue audio sync. Players may fetch a known location document;
     // writes remain scoped to organization membership/admin roles.

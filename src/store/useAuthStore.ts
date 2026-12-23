@@ -7,7 +7,9 @@ interface AuthState {
   userProfile: UserProfile | null;
   organization: Organization | null;
   loading: boolean;
-  
+  authError: string | null;
+  authRetryTick: number;
+
   // Impersonation state
   isImpersonating: boolean;
   originalUser: User | null;
@@ -18,7 +20,9 @@ interface AuthState {
   setUserProfile: (profile: UserProfile | null) => void;
   setOrganization: (org: Organization | null) => void;
   setLoading: (loading: boolean) => void;
-  
+  setAuthError: (error: string | null) => void;
+  retryAuth: () => void;
+
   startImpersonation: (profile: UserProfile, org: Organization) => void;
   stopImpersonation: () => void;
 }
@@ -28,7 +32,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   userProfile: null,
   organization: null,
   loading: true,
-  
+  authError: null,
+  authRetryTick: 0,
+
   isImpersonating: false,
   originalUser: null,
   originalProfile: null,
@@ -38,10 +44,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setUserProfile: (userProfile) => set({ userProfile }),
   setOrganization: (organization) => set({ organization }),
   setLoading: (loading) => set({ loading }),
-  
+  setAuthError: (authError) => set({ authError }),
+  retryAuth: () => set((state) => ({ authError: null, loading: true, authRetryTick: state.authRetryTick + 1 })),
+
   startImpersonation: (profile, org) => {
     const currentState = get();
-    // Don't overwrite originals if already impersonating
     if (currentState.isImpersonating) {
       set({
         userProfile: profile,
@@ -57,8 +64,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       originalOrganization: currentState.organization,
       userProfile: profile,
       organization: org
-      // Note: We don't change 'user' (Firebase Auth object) because we can't mint a new one easily client-side.
-      // The app should rely on userProfile for display and roles.
     });
   },
 

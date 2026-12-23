@@ -24,6 +24,82 @@ const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 const gmailUser = defineSecret('GMAIL_USER');
 const gmailPassword = defineSecret('GMAIL_PASS');
 
+export const DESIGN_SERVICES_ENABLED = false;
+
+const ALLOWED_REDIRECT_ORIGINS = new Set([
+  'https://displays.accelanalysis.com',
+  'https://accelrestaurant-d2c1f.web.app',
+  'https://accelrestaurant-d2c1f.firebaseapp.com',
+]);
+
+export function isAllowedRedirectUrl(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (ALLOWED_REDIRECT_ORIGINS.has(parsed.origin)) return true;
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function escapeHtml(input: string): string {
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function isValidSocialHandle(account: string): boolean {
+  return typeof account === 'string' && /^[\w.]{1,64}$/.test(account);
+}
+
+export function extractSubscriptionPeriodEnd(subscription: unknown): number | null {
+  if (!subscription || typeof subscription !== 'object') return null;
+  const sub = subscription as {
+    current_period_end?: unknown;
+    items?: { data?: Array<{ current_period_end?: unknown }> };
+  };
+  const itemPeriodEnd = sub.items?.data?.[0]?.current_period_end;
+  const candidate = typeof itemPeriodEnd === 'number' ? itemPeriodEnd : sub.current_period_end;
+  return typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0 ? candidate : null;
+}
+
+const BASE_PLAN_QUOTAS: Record<string, { seats: number; screens: number }> = {
+  Free: { seats: 1, screens: 1 },
+  Basic: { seats: 1, screens: 1 },
+  Growth: { seats: 2, screens: 7 },
+  Enterprise: { seats: 5, screens: 25 },
+  Franchise: { seats: -1, screens: -1 },
+};
+
+export function getEffectivePlanQuota(orgData: Record<string, unknown> | undefined): { seats: number; screens: number } {
+  const plan = typeof orgData?.plan === 'string' ? orgData.plan : 'Free';
+  const base = BASE_PLAN_QUOTAS[plan] || BASE_PLAN_QUOTAS.Free;
+  const custom = (orgData?.customLimits && typeof orgData.customLimits === 'object')
+    ? (orgData.customLimits as { seats?: unknown; screens?: unknown })
+    : undefined;
+  const purchasedScreens = typeof orgData?.purchasedScreens === 'number' && orgData.purchasedScreens > 0 ? orgData.purchasedScreens : 0;
+  const purchasedSeats = typeof orgData?.purchasedSeats === 'number' && orgData.purchasedSeats > 0 ? orgData.purchasedSeats : 0;
+
+  const screens = typeof custom?.screens === 'number'
+    ? custom.screens
+    : (base.screens === -1 ? -1 : base.screens + purchasedScreens);
+  const seats = typeof custom?.seats === 'number'
+    ? custom.seats
+    : (base.seats === -1 ? -1 : base.seats + purchasedSeats);
+
+  return { seats, screens };
+}
+
 /**
  * Handles new user creation by automatically provisioning a default organization
  * and setting up their user profile and membership.
@@ -96,6 +172,66 @@ export const createOrganizationForUser = functions.auth.user().onCreate(async (u
   } catch (error) {
     functions.logger.error(`Failed to provision organization for user ${user.uid}:`, error);
   }
+});
+
+/**
+ * Idempotent fallback callable so newly signed-up users recover seamlessly
+ * if the Auth onCreate trigger cold-starts slower than the client listener.
+ */
+export const ensureUserProvisioned = onCall(async (_data: unknown, context: CallableContext) => {
+  if (!context.auth || context.auth.token.firebase?.sign_in_provider === 'anonymous') {
+    throw new functions.https.HttpsError('unauthenticated', 'Authenticated non-anonymous user required.');
+  }
+
+  const uid = context.auth.uid;
+  const userRef = db.doc(`users/${uid}`);
+  const existingUserDoc = await userRef.get();
+  if (existingUserDoc.exists && existingUserDoc.data()?.orgId) {
+    return { provisioned: false, orgId: existingUserDoc.data()?.orgId };
+  }
+
+  const authUser = await admin.auth().getUser(uid);
+  const email = authUser.email || context.auth.token.email || '';
+  const displayName = authUser.displayName || context.auth.token.name || null;
+  const photoURL = authUser.photoURL || context.auth.token.picture || null;
+
+  const batch = db.batch();
+  const orgRef = db.collection('organizations').doc();
+
+  batch.set(userRef, {
+    uid,
+    email,
+    displayName,
+    photoURL,
+    platformRole: existingUserDoc.data()?.platformRole || 'user',
+    orgId: orgRef.id,
+    createdAt: existingUserDoc.data()?.createdAt || FieldValue.serverTimestamp(),
+    lastLoginAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+
+  batch.set(orgRef, {
+    id: orgRef.id,
+    name: `${displayName || email.split('@')[0] || 'My'}'s Org`,
+    plan: 'Free',
+    ownerId: uid,
+    members: [uid],
+    screenCount: 0,
+    isSetupComplete: false,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+
+  batch.set(db.doc(`organizations/${orgRef.id}/members/${uid}`), {
+    uid,
+    role: 'orgAdmin',
+    status: 'active',
+    createdAt: FieldValue.serverTimestamp(),
+    createdBy: uid,
+  });
+
+  await batch.commit();
+  return { provisioned: true, orgId: orgRef.id };
 });
 
 let stripeInstance: Stripe | null = null;
@@ -248,7 +384,28 @@ export const sendInviteEmail = functions.runWith({ secrets: [sendgridApiKey, gma
   }
 
   const orgDoc = await db.doc(`organizations/${orgId}`).get();
-  const orgName = orgDoc.data()?.name || 'Organization';
+  if (!orgDoc.exists) {
+    throw new functions.https.HttpsError('not-found', 'Organization not found.');
+  }
+  const orgData = orgDoc.data();
+  const orgName = orgData?.name || 'Organization';
+
+  // Enforce seat quota (active members + pending invites + new invites)
+  const quota = getEffectivePlanQuota(orgData);
+  if (quota.seats !== -1) {
+    const [membersSnap, pendingInvitesSnap] = await Promise.all([
+      db.collection(`organizations/${orgId}/members`).where('status', '==', 'active').get(),
+      db.collection(`organizations/${orgId}/invites`).where('status', '==', 'pending').get(),
+    ]);
+    const usedSeats = membersSnap.size + pendingInvitesSnap.size;
+    if (usedSeats + emails.length > quota.seats) {
+      throw new functions.https.HttpsError(
+        'resource-exhausted',
+        `Seat limit reached (${usedSeats}/${quota.seats} seats used). Upgrade your plan or add seats before inviting more team members.`
+      );
+    }
+  }
+
   const batch = db.batch();
   const results = [];
 
@@ -406,7 +563,19 @@ export const acceptInvite = onCall(async (data: AcceptInviteData, context: Calla
      throw new functions.https.HttpsError('permission-denied', 'Email mismatch. Please sign in with the invited email.');
   }
 
-  // Verify seat limits (Optional, add later)
+  // Enforce seat limits before granting membership
+  const orgSnapForSeats = await db.doc(`organizations/${orgId}`).get();
+  const seatQuota = getEffectivePlanQuota(orgSnapForSeats.data());
+  if (seatQuota.seats !== -1) {
+    const activeMembersSnap = await db.collection(`organizations/${orgId}/members`).where('status', '==', 'active').get();
+    const alreadyMember = activeMembersSnap.docs.some(d => d.id === context.auth!.uid);
+    if (!alreadyMember && activeMembersSnap.size >= seatQuota.seats) {
+      throw new functions.https.HttpsError(
+        'resource-exhausted',
+        `This organization has reached its seat limit (${seatQuota.seats}). Ask an administrator to upgrade or add seats.`
+      );
+    }
+  }
 
   const batch = db.batch();
 
@@ -524,6 +693,9 @@ export const getInviteDetails = onCall(async (data: { inviteId: string; token: s
 });
 
 export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApiKey, gmailUser, gmailPassword] }).https.onCall(async (data: { inviteId: string, email: string, name: string }, context: CallableContext) => {
+  if (!DESIGN_SERVICES_ENABLED) {
+    throw new functions.https.HttpsError('failed-precondition', 'Design services are currently disabled.');
+  }
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
@@ -606,6 +778,9 @@ export const sendDesignerInviteEmail = functions.runWith({ secrets: [sendgridApi
 });
 
 export const acceptDesignerInvite = onCall(async (data: { token: string; inviteId: string }, context: CallableContext) => {
+  if (!DESIGN_SERVICES_ENABLED) {
+    throw new functions.https.HttpsError('failed-precondition', 'Design services are currently disabled.');
+  }
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
@@ -733,25 +908,34 @@ export const revokeInvite = onCall(async (data: { inviteId: string; orgId: strin
   }
 });
 
-export const resendInvite = functions.runWith({ secrets: [sendgridApiKey, gmailUser, gmailPassword] }).https.onCall(async (data: { inviteId: string }, context: CallableContext) => {
+export const resendInvite = functions.runWith({ secrets: [sendgridApiKey, gmailUser, gmailPassword] }).https.onCall(async (data: { inviteId: string; orgId?: string }, context: CallableContext) => {
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
 
-  const { inviteId } = data;
+  const { inviteId, orgId: suppliedOrgId } = data;
   if (!inviteId) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing invite ID.');
   }
 
-  let inviteDoc;
+  let inviteDoc: FirebaseFirestore.DocumentSnapshot | undefined;
   let isDesigner = false;
 
-  // Try org invite first
-  const invitesSnapshot = await db.collectionGroup('invites').where('id', '==', inviteId).get();
-  if (!invitesSnapshot.empty) {
-    inviteDoc = invitesSnapshot.docs[0];
-  } else {
-    // Try designer invite
+  // Direct document access avoids collectionGroup index dependencies
+  let resolvedOrgId = suppliedOrgId;
+  if (!resolvedOrgId) {
+    const userDoc = await db.doc(`users/${context.auth.uid}`).get();
+    resolvedOrgId = userDoc.data()?.orgId;
+  }
+
+  if (resolvedOrgId) {
+    const orgInviteDoc = await db.doc(`organizations/${resolvedOrgId}/invites/${inviteId}`).get();
+    if (orgInviteDoc.exists) {
+      inviteDoc = orgInviteDoc;
+    }
+  }
+
+  if (!inviteDoc && DESIGN_SERVICES_ENABLED) {
     const designerInviteDoc = await db.doc(`designer_invites/${inviteId}`).get();
     if (designerInviteDoc.exists) {
       inviteDoc = designerInviteDoc;
@@ -1000,82 +1184,148 @@ export const getSubscriptionPlans = functions.runWith({ secrets: [stripeSecretKe
   }
 });
 
-export const createStripeCheckoutSession = functions.runWith({ secrets: [stripeSecretKey] }).https.onCall(async (data: { 
-  priceId?: string; 
-  successUrl: string; 
-  cancelUrl: string; 
+const PLACEHOLDER_PRICE_IDS = new Set([
+  'price_free', 'price_basic', 'price_growth', 'price_enterprise', 'price_franchise',
+  'price_extra_screen_basic', 'price_extra_seat_basic',
+  'price_extra_screen_growth', 'price_extra_seat_growth', 'price_extra_seat_enterprise',
+]);
+
+async function assertAllowedRecurringPriceId(priceId: string): Promise<void> {
+  if (!priceId || typeof priceId !== 'string' || PLACEHOLDER_PRICE_IDS.has(priceId) || !priceId.startsWith('price_')) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid or unconfigured Stripe price ID.');
+  }
+  // Check system/plans allowlist if configured, and always verify price is active & recurring in Stripe
+  const plansDoc = await db.doc('system/plans').get();
+  if (plansDoc.exists) {
+    const allowed = new Set<string>();
+    const rawPlans = plansDoc.data() || {};
+    for (const val of Object.values(rawPlans)) {
+      if (val && typeof val === 'object') {
+        const planObj = val as { stripePriceId?: string; addOns?: { screenPriceId?: string; seatPriceId?: string } };
+        if (planObj.stripePriceId && !PLACEHOLDER_PRICE_IDS.has(planObj.stripePriceId)) allowed.add(planObj.stripePriceId);
+        if (planObj.addOns?.screenPriceId && !PLACEHOLDER_PRICE_IDS.has(planObj.addOns.screenPriceId)) allowed.add(planObj.addOns.screenPriceId);
+        if (planObj.addOns?.seatPriceId && !PLACEHOLDER_PRICE_IDS.has(planObj.addOns.seatPriceId)) allowed.add(planObj.addOns.seatPriceId);
+      }
+    }
+    if (allowed.size > 0 && !allowed.has(priceId)) {
+      // Allow active recurring Stripe prices returned by getSubscriptionPlans too, verified below
+      const stripePrice = await getStripe().prices.retrieve(priceId);
+      if (!stripePrice.active || stripePrice.type !== 'recurring') {
+        throw new functions.https.HttpsError('invalid-argument', 'Requested price is not an active subscription plan.');
+      }
+      return;
+    }
+  }
+  const stripePrice = await getStripe().prices.retrieve(priceId);
+  if (!stripePrice.active || stripePrice.type !== 'recurring') {
+    throw new functions.https.HttpsError('invalid-argument', 'Requested price is not an active subscription plan.');
+  }
+}
+
+export const createStripeCheckoutSession = functions.runWith({ secrets: [stripeSecretKey] }).https.onCall(async (data: {
+  priceId?: string;
+  successUrl: string;
+  cancelUrl: string;
   mode?: 'payment' | 'subscription';
   amount?: number;
   currency?: string;
   metadata?: Record<string, string>;
   addOns?: { screen?: number; seat?: number; screenPriceId?: string; seatPriceId?: string };
 }, context: CallableContext) => {
-  if (!context.auth) {
+  if (!context.auth || context.auth.token.firebase?.sign_in_provider === 'anonymous') {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
 
-  const { priceId, successUrl, cancelUrl, mode = 'subscription', amount, currency, metadata, addOns } = data;
+  const { priceId, successUrl, cancelUrl, mode = 'subscription', addOns } = data || {};
 
-  // Fetch user's orgId to link subscription
+  if (!isAllowedRedirectUrl(successUrl) || !isAllowedRedirectUrl(cancelUrl)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid checkout redirect URL.');
+  }
+
+  if (mode !== 'subscription') {
+    throw new functions.https.HttpsError('failed-precondition', 'Only subscription checkout sessions are enabled.');
+  }
+
+  if (!priceId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Missing subscription priceId.');
+  }
+
+  // Fetch user's orgId and enforce orgAdmin or superAdmin role
   const userDoc = await db.doc(`users/${context.auth.uid}`).get();
-  const orgId = userDoc.data()?.orgId;
+  const orgId = userDoc.data()?.orgId as string | undefined;
+  if (!orgId) {
+    throw new functions.https.HttpsError('failed-precondition', 'User does not belong to an organization.');
+  }
+
+  const [isAdmin, isSuper] = await Promise.all([
+    isOrgAdmin(context.auth.uid, orgId),
+    isSuperAdminUid(context.auth.uid),
+  ]);
+  if (!isAdmin && !isSuper) {
+    throw new functions.https.HttpsError('permission-denied', 'Only organization administrators can manage billing.');
+  }
+
+  const orgDoc = await db.doc(`organizations/${orgId}`).get();
+  if (!orgDoc.exists) {
+    throw new functions.https.HttpsError('not-found', 'Organization not found.');
+  }
+  const existingCustomerId = orgDoc.data()?.stripeCustomerId as string | undefined;
 
   try {
-    const sessionConfig: Stripe.Checkout.SessionCreateParams = {
-      payment_method_types: ['card'],
-      mode: mode,
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-      metadata: { ...metadata, userId: context.auth.uid, orgId: orgId || '' },
-      line_items: [],
+    await assertAllowedRecurringPriceId(priceId);
+
+    const purchasedScreens = addOns?.screen && Number.isInteger(addOns.screen) && addOns.screen > 0 ? addOns.screen : 0;
+    const purchasedSeats = addOns?.seat && Number.isInteger(addOns.seat) && addOns.seat > 0 ? addOns.seat : 0;
+
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
+      { price: priceId, quantity: 1 },
+    ];
+
+    if (purchasedScreens > 0 && addOns?.screenPriceId) {
+      await assertAllowedRecurringPriceId(addOns.screenPriceId);
+      lineItems.push({ price: addOns.screenPriceId, quantity: purchasedScreens });
+    }
+    if (purchasedSeats > 0 && addOns?.seatPriceId) {
+      await assertAllowedRecurringPriceId(addOns.seatPriceId);
+      lineItems.push({ price: addOns.seatPriceId, quantity: purchasedSeats });
+    }
+
+    const serverMetadata: Record<string, string> = {
+      userId: context.auth.uid,
+      orgId,
+      purchasedScreens: String(purchasedScreens),
+      purchasedSeats: String(purchasedSeats),
     };
 
-    if (mode === 'subscription' && priceId) {
-      sessionConfig.line_items?.push({
-        price: priceId,
-        quantity: 1,
-      });
-      // Handle Add-ons logic
-      if (addOns) {
-        if (addOns.screen && addOns.screen > 0 && addOns.screenPriceId) {
-          sessionConfig.line_items?.push({
-            price: addOns.screenPriceId,
-            quantity: addOns.screen,
-          });
-        }
-        if (addOns.seat && addOns.seat > 0 && addOns.seatPriceId) {
-          sessionConfig.line_items?.push({
-            price: addOns.seatPriceId,
-            quantity: addOns.seat,
-          });
-        }
-      }
-    } else if (mode === 'payment' && amount && currency) {
-      sessionConfig.line_items?.push({
-        price_data: {
-          currency,
-          product_data: {
-            name: 'Design Job Payment',
-          },
-          unit_amount: amount,
-        },
-        quantity: 1,
-      });
-    } else {
-      throw new functions.https.HttpsError('invalid-argument', 'Invalid parameters for checkout session.');
-    }
+    const sessionConfig: Stripe.Checkout.SessionCreateParams = {
+      payment_method_types: ['card'],
+      mode: 'subscription',
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      metadata: serverMetadata,
+      subscription_data: {
+        metadata: serverMetadata,
+      },
+      line_items: lineItems,
+      ...(existingCustomerId ? { customer: existingCustomerId } : {}),
+    };
 
     const session = await getStripe().checkout.sessions.create(sessionConfig);
     return { url: session.url };
   } catch (error: unknown) {
     functions.logger.error('Stripe Checkout Error:', error);
+    if (error instanceof functions.https.HttpsError) throw error;
     throw new functions.https.HttpsError('internal', 'Failed to create checkout session.');
   }
 });
 
 export const createStripePortalSession = functions.runWith({ secrets: [stripeSecretKey] }).https.onCall(async (data: { returnUrl: string }, context: CallableContext) => {
-  if (!context.auth) {
+  if (!context.auth || context.auth.token.firebase?.sign_in_provider === 'anonymous') {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
+  }
+
+  if (!isAllowedRedirectUrl(data?.returnUrl)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid portal return URL.');
   }
 
   try {
@@ -1085,6 +1335,14 @@ export const createStripePortalSession = functions.runWith({ secrets: [stripeSec
 
     if (!orgId) {
       throw new functions.https.HttpsError('failed-precondition', 'User does not belong to an organization.');
+    }
+
+    const [isAdmin, isSuper] = await Promise.all([
+      isOrgAdmin(userId, orgId),
+      isSuperAdminUid(userId),
+    ]);
+    if (!isAdmin && !isSuper) {
+      throw new functions.https.HttpsError('permission-denied', 'Only organization administrators can manage billing.');
     }
 
     const orgDoc = await db.doc(`organizations/${orgId}`).get();
@@ -1111,6 +1369,9 @@ export const createStripePortalSession = functions.runWith({ secrets: [stripeSec
 });
 
 export const createStripeConnectAccountLink = functions.runWith({ secrets: [stripeSecretKey] }).https.onCall(async (data: { designerId: string; returnUrl: string }, context: CallableContext) => {
+  if (!DESIGN_SERVICES_ENABLED) {
+    throw new functions.https.HttpsError('failed-precondition', 'Design services are currently disabled.');
+  }
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
@@ -1165,6 +1426,9 @@ export const createStripeConnectAccountLink = functions.runWith({ secrets: [stri
 });
 
 export const payoutDesigner = functions.runWith({ secrets: [stripeSecretKey] }).https.onCall(async (data: { jobId: string; designerId: string; amount: number }, context: CallableContext) => {
+  if (!DESIGN_SERVICES_ENABLED) {
+    throw new functions.https.HttpsError('failed-precondition', 'Design services are currently disabled.');
+  }
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
@@ -1282,6 +1546,30 @@ export const createScreenSession = onCall(async (data: { screenId: string }, con
     throw new functions.https.HttpsError('not-found', 'Screen not found.');
   }
 
+  const screenData = screenDoc.data();
+  const existingSessionId = screenData?.activeSessionId as string | undefined;
+  if (existingSessionId) {
+    const existingSessionDoc = await db.doc(`screen_sessions/${existingSessionId}`).get();
+    const existingSession = existingSessionDoc.data();
+    const existingAuthUid = existingSession?.authUid as string | undefined;
+    const lastHeartbeatMs = existingSession?.lastHeartbeat?.toMillis?.() ?? 0;
+    const isFreshSession = existingSession?.isActive !== false && (Date.now() - lastHeartbeatMs) < 90_000;
+
+    // Prevent another anonymous caller from hijacking an active, fresh player session.
+    // Still allows same browser (same authUid), org members, super admins, legacy sessions (no authUid),
+    // or a rebooted TV (>90s since last heartbeat).
+    if (existingAuthUid && existingAuthUid !== context.auth.uid && isFreshSession) {
+      const orgId = screenData?.orgId as string | undefined;
+      const [isMember, isSuper] = await Promise.all([
+        orgId ? isOrgMemberUid(context.auth.uid, orgId) : Promise.resolve(false),
+        isSuperAdminUid(context.auth.uid),
+      ]);
+      if (!isMember && !isSuper) {
+        throw new functions.https.HttpsError('permission-denied', 'Screen already has an active player session.');
+      }
+    }
+  }
+
   const screenSessionId = `sess_${crypto.randomBytes(16).toString('hex')}`;
   await screenRef.update({
     lastHeartbeatAt: Timestamp.now(),
@@ -1289,6 +1577,7 @@ export const createScreenSession = onCall(async (data: { screenId: string }, con
   });
   await db.doc(`screen_sessions/${screenSessionId}`).set({
     screenId,
+    orgId: screenData?.orgId || null,
     authUid: context.auth.uid,
     createdAt: Timestamp.now(),
     isActive: true,
@@ -1308,8 +1597,36 @@ export const sendHeartbeat = onCall(async (data: { screenId: string }, context: 
   const { screenId } = data;
   if (!screenId) throw new functions.https.HttpsError('invalid-argument', 'Missing screenId');
 
+  const screenRef = db.doc(`screens/${screenId}`);
+  const screenDoc = await screenRef.get();
+  if (!screenDoc.exists) {
+    throw new functions.https.HttpsError('not-found', 'Screen not found.');
+  }
+
+  const screenData = screenDoc.data();
+  const activeSessionId = screenData?.activeSessionId as string | undefined;
+  if (activeSessionId) {
+    const sessionRef = db.doc(`screen_sessions/${activeSessionId}`);
+    const sessionDoc = await sessionRef.get();
+    const sessionAuthUid = sessionDoc.data()?.authUid as string | undefined;
+    // Gracefully tolerate legacy sessions with no authUid during rolling deploy
+    if (sessionAuthUid && sessionAuthUid !== context.auth.uid) {
+      const orgId = screenData?.orgId as string | undefined;
+      const [isMember, isSuper] = await Promise.all([
+        orgId ? isOrgMemberUid(context.auth.uid, orgId) : Promise.resolve(false),
+        isSuperAdminUid(context.auth.uid),
+      ]);
+      if (!isMember && !isSuper) {
+        throw new functions.https.HttpsError('permission-denied', 'Caller does not own this screen session.');
+      }
+    }
+    if (sessionDoc.exists) {
+      await sessionRef.update({ lastHeartbeat: Timestamp.now() });
+    }
+  }
+
   try {
-    await db.doc(`screens/${screenId}`).update({
+    await screenRef.update({
       lastHeartbeatAt: Timestamp.now()
     });
     return { success: true };
@@ -1396,7 +1713,23 @@ export const validatePairing = onCall(async (data: { screenId: string; pairingCo
     throw new functions.https.HttpsError('failed-precondition', 'Screen is not ready for pairing. Refresh the player and try again.');
   }
 
-  await screenRef.set({
+  const orgRef = db.doc(`organizations/${orgId}`);
+  const orgSnap = await orgRef.get();
+  if (!orgSnap.exists) {
+    throw new functions.https.HttpsError('not-found', 'Organization not found.');
+  }
+  const orgData = orgSnap.data();
+  const screenQuota = getEffectivePlanQuota(orgData);
+  const currentScreens = typeof orgData?.screenCount === 'number' ? orgData.screenCount : 0;
+  if (screenQuota.screens !== -1 && currentScreens >= screenQuota.screens) {
+    throw new functions.https.HttpsError(
+      'resource-exhausted',
+      `Screen limit reached (${currentScreens}/${screenQuota.screens}). Upgrade your plan or add extra screens before pairing.`
+    );
+  }
+
+  const pairBatch = db.batch();
+  pairBatch.set(screenRef, {
     orgId,
     isActive: true,
     lastHeartbeatAt: Timestamp.now(),
@@ -1404,7 +1737,12 @@ export const validatePairing = onCall(async (data: { screenId: string; pairingCo
     pairedAt: Timestamp.now(),
     pairedBy: context.auth.uid
   }, { merge: true });
-  await codeDoc.ref.delete();
+  pairBatch.update(orgRef, {
+    screenCount: FieldValue.increment(1),
+    updatedAt: Timestamp.now(),
+  });
+  pairBatch.delete(codeDoc.ref);
+  await pairBatch.commit();
 
   return {
     success: true,
@@ -1967,10 +2305,15 @@ export const fetchCalendarFeed = onCall(async (data: { url: string }, context: C
 });
 
 export const fetchSocialFeed = onCall(async (data: { platform: string; account: string }, context: CallableContext) => {
-  void context;
-  const { platform, account } = data;
+  if (!context.auth || context.auth.token.firebase?.sign_in_provider === 'anonymous') {
+    throw new functions.https.HttpsError('unauthenticated', 'Authenticated user required.');
+  }
+  const { platform, account } = data || {};
   if (!platform || !account) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing platform or account');
+  }
+  if (!isValidSocialHandle(account)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid social account handle.');
   }
 
   // In a real production environment, we would use a stored OAuth token for the specific org/user.
@@ -2002,7 +2345,8 @@ export const fetchSocialFeed = onCall(async (data: { platform: string; account: 
         // Using Graph API "me/media" approach:
         
         const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,username';
-        const url = `https://graph.facebook.com/v18.0/${account}?fields=business_discovery.username(${account}){media{${fields}}}&access_token=${accessToken}`;
+        const safeAccount = encodeURIComponent(account);
+        const url = `https://graph.facebook.com/v18.0/${safeAccount}?fields=business_discovery.username(${safeAccount}){media{${fields}}}&access_token=${accessToken}`;
         
         const response = await fetch(url);
         const json = await response.json();
@@ -2036,37 +2380,50 @@ export const fetchSocialFeed = onCall(async (data: { platform: string; account: 
   }
 });
 
-export const submitForm = onCall(async (data: { formId: string; data: Record<string, string>; title?: string }, context: CallableContext) => {
-  const { formId, data: formData, title } = data;
-  
-  if (!formData || Object.keys(formData).length === 0) {
+export const submitForm = functions.runWith({ secrets: [sendgridApiKey, gmailUser, gmailPassword] }).https.onCall(async (data: { formId: string; data: Record<string, string>; title?: string }, context: CallableContext) => {
+  const { formId, data: formData, title } = data || {};
+
+  if (!formId || typeof formId !== 'string' || formId.length > 128) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid formId');
+  }
+  if (!formData || typeof formData !== 'object' || Object.keys(formData).length === 0) {
     throw new functions.https.HttpsError('invalid-argument', 'Form data is empty');
   }
+  const entries = Object.entries(formData);
+  if (entries.length > 50) {
+    throw new functions.https.HttpsError('invalid-argument', 'Too many form fields');
+  }
+
+  const sanitizedData: Record<string, string> = {};
+  for (const [k, v] of entries) {
+    sanitizedData[String(k).slice(0, 100)] = String(v ?? '').slice(0, 2000);
+  }
+  const safeTitle = String(title || 'Form Submission').slice(0, 200);
 
   try {
     // 1. Save to Firestore
     await db.collection('form_submissions').add({
       formId,
-      title: title || 'Form Submission',
-      data: formData,
+      title: safeTitle,
+      data: sanitizedData,
       submittedAt: Timestamp.now(),
       submittedBy: context.auth?.uid || 'anonymous'
     });
 
-    // 2. Send Email Notification
+    // 2. Send Email Notification (HTML-escaped)
     const supportEmail = process.env.SUPPORT_EMAIL || 'support@accelrestaurants.com';
-    const htmlContent = Object.entries(formData)
-        .map(([key, val]) => `<p><strong>${key}:</strong> ${val}</p>`)
+    const htmlContent = Object.entries(sanitizedData)
+        .map(([key, val]) => `<p><strong>${escapeHtml(key)}:</strong> ${escapeHtml(val)}</p>`)
         .join('');
 
     await sendEmailSafe({
-        from: '"AccelRestaurants Forms" <noreply@accelrestaurants.com>',
+        from: '"Accel DigitalDisplays Forms" <noreply@accelrestaurants.com>',
         to: supportEmail,
-        subject: `New Submission: ${title || 'Form'}`,
+        subject: `New Submission: ${safeTitle.replace(/[\r\n]+/g, ' ')}`,
         html: `
             <div style="font-family: sans-serif; padding: 20px;">
                 <h2>New Form Submission</h2>
-                <p><strong>Form:</strong> ${title || 'Untitled'}</p>
+                <p><strong>Form:</strong> ${escapeHtml(safeTitle)}</p>
                 <hr/>
                 ${htmlContent}
             </div>
@@ -2281,17 +2638,88 @@ async function findOrgByCustomerId(customerId: string): Promise<string | null> {
   return null;
 }
 
+function mapStripeSubscriptionStatus(
+  stripeStatus: string | undefined
+): 'active' | 'past_due' | 'canceled' | 'trialing' {
+  if (stripeStatus === 'canceled') return 'canceled';
+  if (stripeStatus === 'past_due' || stripeStatus === 'unpaid') return 'past_due';
+  if (stripeStatus === 'trialing') return 'trialing';
+  return 'active';
+}
+
+function extractPlanNameFromSubscription(subscription: Stripe.Subscription): string | undefined {
+  const firstItem = subscription.items?.data?.[0];
+  const price = firstItem?.price;
+  if (price?.metadata?.planName) return price.metadata.planName;
+  const product = price?.product;
+  if (product && typeof product === 'object' && 'name' in product && typeof product.name === 'string') {
+    const knownPlans = ['Free', 'Basic', 'Growth', 'Enterprise', 'Franchise'];
+    const match = knownPlans.find(p => product.name.toLowerCase().includes(p.toLowerCase()));
+    if (match) return match;
+  }
+  return undefined;
+}
+
+export function buildSubscriptionUpdateFields(
+  subscription: Stripe.Subscription,
+  metadataFallback?: Record<string, string | undefined> | null
+): Record<string, unknown> {
+  const updateData: Record<string, unknown> = {
+    subscriptionId: subscription.id,
+    subscriptionStatus: mapStripeSubscriptionStatus(subscription.status),
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
+    updatedAt: Timestamp.now(),
+  };
+
+  if (typeof subscription.customer === 'string' && subscription.customer) {
+    updateData.stripeCustomerId = subscription.customer;
+  }
+
+  const periodEnd = extractSubscriptionPeriodEnd(subscription);
+  if (periodEnd !== null) {
+    updateData.subscriptionPeriodEnd = Timestamp.fromMillis(periodEnd * 1000);
+  }
+
+  const planName = extractPlanNameFromSubscription(subscription);
+  if (planName) {
+    updateData.plan = planName;
+  }
+
+  const meta = { ...(metadataFallback || {}), ...(subscription.metadata || {}) };
+  const parsedScreens = Number.parseInt(meta.purchasedScreens || '', 10);
+  if (Number.isFinite(parsedScreens) && parsedScreens >= 0) {
+    updateData.purchasedScreens = parsedScreens;
+  }
+  const parsedSeats = Number.parseInt(meta.purchasedSeats || '', 10);
+  if (Number.isFinite(parsedSeats) && parsedSeats >= 0) {
+    updateData.purchasedSeats = parsedSeats;
+  }
+
+  return updateData;
+}
+
+function getInvoiceOrgIdFallback(invoice: Stripe.Invoice): string | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const inv = invoice as any;
+  return (
+    inv.parent?.subscription_details?.metadata?.orgId ||
+    inv.subscription_details?.metadata?.orgId ||
+    inv.metadata?.orgId ||
+    undefined
+  );
+}
+
 async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
-  const customerId = invoice.customer as string;
-  const orgId = await findOrgByCustomerId(customerId);
+  const customerId = typeof invoice.customer === 'string' ? invoice.customer : '';
+  const orgId = (customerId ? await findOrgByCustomerId(customerId) : null) || getInvoiceOrgIdFallback(invoice);
 
   if (!orgId) {
     functions.logger.warn(`No org found for customer ${customerId}`);
     return;
   }
 
-  // Just ensure status is active
   await db.doc(`organizations/${orgId}`).update({
+    ...(customerId ? { stripeCustomerId: customerId } : {}),
     subscriptionStatus: 'active',
     updatedAt: Timestamp.now()
   });
@@ -2299,8 +2727,8 @@ async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
 }
 
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
-  const customerId = invoice.customer as string;
-  const orgId = await findOrgByCustomerId(customerId);
+  const customerId = typeof invoice.customer === 'string' ? invoice.customer : '';
+  const orgId = (customerId ? await findOrgByCustomerId(customerId) : null) || getInvoiceOrgIdFallback(invoice);
 
   if (!orgId) {
     functions.logger.warn(`No org found for customer ${customerId}`);
@@ -2314,49 +2742,23 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
   functions.logger.info(`Updated org ${orgId} to past_due status`);
 }
 
-async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
-  const customerId = subscription.customer as string;
-  const orgId = await findOrgByCustomerId(customerId);
+export async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
+  const customerId = typeof subscription.customer === 'string' ? subscription.customer : '';
+  const orgId = subscription.metadata?.orgId || (customerId ? await findOrgByCustomerId(customerId) : null);
 
   if (!orgId) {
-    functions.logger.warn(`No org found for customer ${customerId}`);
+    functions.logger.warn(`No org found for subscription ${subscription.id} / customer ${customerId}`);
     return;
   }
 
-  // Map Stripe status
-  let status: 'active' | 'past_due' | 'canceled' | 'trialing' = 'active';
-  if (subscription.status === 'canceled') status = 'canceled';
-  else if (subscription.status === 'past_due' || subscription.status === 'unpaid') status = 'past_due';
-  else if (subscription.status === 'trialing') status = 'trialing';
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const currentPeriodEnd = (subscription as any).current_period_end;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const updateData: any = {
-    subscriptionStatus: status,
-    subscriptionPeriodEnd: Timestamp.fromMillis(
-      currentPeriodEnd * 1000
-    ),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end,
-    updatedAt: Timestamp.now()
-  };
-
-  // Update plan name if available
-  if (subscription.items.data.length > 0) {
-    const price = subscription.items.data[0].price;
-    if (price && price.metadata && price.metadata.planName) {
-      updateData.plan = price.metadata.planName;
-    }
-  }
-
+  const updateData = buildSubscriptionUpdateFields(subscription);
   await db.doc(`organizations/${orgId}`).update(updateData);
-  functions.logger.info(`Updated org ${orgId} subscription: ${status}`);
+  functions.logger.info(`Updated org ${orgId} subscription: ${String(updateData.subscriptionStatus)}`);
 }
 
 async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
-  const customerId = subscription.customer as string;
-  const orgId = await findOrgByCustomerId(customerId);
+  const customerId = typeof subscription.customer === 'string' ? subscription.customer : '';
+  const orgId = subscription.metadata?.orgId || (customerId ? await findOrgByCustomerId(customerId) : null);
 
   if (!orgId) {
     functions.logger.warn(`No org found for customer ${customerId}`);
@@ -2366,25 +2768,43 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
   await db.doc(`organizations/${orgId}`).update({
     subscriptionStatus: 'canceled',
     subscriptionId: FieldValue.delete(),
+    purchasedScreens: 0,
+    purchasedSeats: 0,
     plan: 'Free',
     updatedAt: Timestamp.now()
   });
   functions.logger.info(`Canceled subscription for org ${orgId}`);
 }
 
-async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
+export async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
   const orgId = session.metadata?.orgId;
-  const customerId = session.customer as string;
+  const customerId = typeof session.customer === 'string' ? session.customer : '';
+  const subscriptionId = typeof session.subscription === 'string' ? session.subscription : '';
 
-  if (orgId && customerId) {
-    await db.doc(`organizations/${orgId}`).update({
-      stripeCustomerId: customerId,
-      updatedAt: Timestamp.now()
-    });
-    functions.logger.info(`Linked Customer ${customerId} to Org ${orgId}`);
-  } else {
-    functions.logger.warn(`Missing orgId or customerId in checkout session ${session.id}`);
+  if (!orgId) {
+    functions.logger.warn(`Missing orgId in checkout session ${session.id}`);
+    return;
   }
+
+  const updateData: Record<string, unknown> = {
+    updatedAt: Timestamp.now(),
+  };
+  if (customerId) updateData.stripeCustomerId = customerId;
+  if (subscriptionId) updateData.subscriptionId = subscriptionId;
+
+  if (subscriptionId) {
+    try {
+      const subscription = await getStripe().subscriptions.retrieve(subscriptionId, {
+        expand: ['items.data.price.product'],
+      });
+      Object.assign(updateData, buildSubscriptionUpdateFields(subscription, session.metadata));
+    } catch (err) {
+      functions.logger.error(`Failed to hydrate subscription ${subscriptionId} on checkout completion:`, err);
+    }
+  }
+
+  await db.doc(`organizations/${orgId}`).update(updateData);
+  functions.logger.info(`Hydrated checkout session ${session.id} for Org ${orgId}`);
 }
 
 

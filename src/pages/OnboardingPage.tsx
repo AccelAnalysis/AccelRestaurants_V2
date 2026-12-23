@@ -5,7 +5,7 @@ import { auth, db } from '../lib/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { BillingService } from '../services/billingService';
-import { PLAN_CONFIGS } from '../lib/plans';
+import { useConfigStore } from '../store/useConfigStore';
 import { DESIGN_SERVICES_ENABLED } from '../lib/featureFlags';
 import type { PlanType, PlanLimits } from '../lib/plans';
 import { RestaurantStarterWizard } from '../components/cinematic/RestaurantStarterWizard';
@@ -23,6 +23,14 @@ export const OnboardingPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, organization, setOrganization } = useAuthStore();
+  const planConfigs = useConfigStore((state) => state.planConfigs);
+  const [liveStripePlans, setLiveStripePlans] = useState<Array<{ id: string; name: string; price: number }>>([]);
+
+  useEffect(() => {
+    BillingService.getSubscriptionPlans()
+      .then((plans) => setLiveStripePlans(plans))
+      .catch(() => {});
+  }, []);
   
   // State from navigation (e.g. started from landing page)
   const [initialEmail, setInitialEmail] = useState<string>('');
@@ -132,19 +140,19 @@ export const OnboardingPage = () => {
     if (screens > 25) return 'Franchise';
     if (screens > 7 || seats > 2) return 'Enterprise';
     
-    const growthCost = calculateCost('Growth', PLAN_CONFIGS['Growth']).total;
-    const enterpriseCost = calculateCost('Enterprise', PLAN_CONFIGS['Enterprise']).total;
+    const growthCost = calculateCost('Growth', planConfigs['Growth']).total;
+    const enterpriseCost = calculateCost('Enterprise', planConfigs['Enterprise']).total;
     
     if (growthCost > -1 && enterpriseCost > -1 && enterpriseCost < growthCost) return 'Enterprise';
     if (screens > 1 || seats > 1) return 'Growth';
     
-    const basicCost = calculateCost('Basic', PLAN_CONFIGS['Basic']).total;
+    const basicCost = calculateCost('Basic', planConfigs['Basic']).total;
     if (basicCost > -1 && growthCost > -1 && growthCost < basicCost) return 'Growth';
     
     if (screens > 1 || seats > 1) return 'Basic';
 
     return 'Free';
-  }, [screens, seats, calculateCost]);
+  }, [screens, seats, calculateCost, planConfigs]);
 
   useEffect(() => {
     if (initialPlan) setSelectedPlan(initialPlan);
@@ -246,7 +254,7 @@ export const OnboardingPage = () => {
   const handlePlanSelection = async () => {
     if (loading) return;
     if (selectedPlan === 'Franchise') { navigate('/#contact'); return; }
-    const selection = calculateCost(selectedPlan, PLAN_CONFIGS[selectedPlan]);
+    const selection = calculateCost(selectedPlan, planConfigs[selectedPlan]);
     if (selection.invalid) { setError(selection.invalid + '. Choose a suitable plan or reduce the quantities.'); return; }
     setLoading(true);
     setError(null);
@@ -268,14 +276,23 @@ export const OnboardingPage = () => {
             return;
         }
 
-        // Paid plan logic
-        // 1. Calculate costs to verify
-        // 2. Create Stripe Checkout Session
-        const config = PLAN_CONFIGS[selectedPlan];
-        const priceId = config.stripePriceId;
-        
+        // Paid plan logic: resolve real Stripe Price ID from live Stripe catalog or Firestore system/plans
+        const config = planConfigs[selectedPlan];
+        const placeholderIds = new Set([
+            'price_free', 'price_basic', 'price_growth', 'price_enterprise', 'price_franchise',
+            'price_extra_screen_basic', 'price_extra_seat_basic',
+            'price_extra_screen_growth', 'price_extra_seat_growth', 'price_extra_seat_enterprise'
+        ]);
+        const matchedLivePlan = liveStripePlans.find(
+            (p) => p.name.toLowerCase().includes(selectedPlan.toLowerCase()) && !placeholderIds.has(p.id)
+        );
+        const configuredPriceId = config.stripePriceId && !placeholderIds.has(config.stripePriceId)
+            ? config.stripePriceId
+            : undefined;
+        const priceId = matchedLivePlan?.id || configuredPriceId;
+
         if (!priceId) {
-            throw new Error('Price ID not found for selected plan');
+            throw new Error('Live Stripe billing is not yet configured for this plan. Choose Free to start now or contact support.');
         }
         
         // Calculate Add-ons
@@ -284,12 +301,12 @@ export const OnboardingPage = () => {
 
         const addOns: { screen?: number; seat?: number; screenPriceId?: string; seatPriceId?: string } = {};
         
-        if (extraScreens > 0 && config.addOns?.screenPriceId) {
+        if (extraScreens > 0 && config.addOns?.screenPriceId && !placeholderIds.has(config.addOns.screenPriceId)) {
             addOns.screen = extraScreens;
             addOns.screenPriceId = config.addOns.screenPriceId;
         }
-        
-        if (extraSeats > 0 && config.addOns?.seatPriceId) {
+
+        if (extraSeats > 0 && config.addOns?.seatPriceId && !placeholderIds.has(config.addOns.seatPriceId)) {
             addOns.seat = extraSeats;
             addOns.seatPriceId = config.addOns.seatPriceId;
         }
@@ -364,7 +381,7 @@ export const OnboardingPage = () => {
               }} />}
             {step === 1 && (
                 <div className="glass-panel p-4 sm:p-8 border-surface-highlight shadow-xl animate-in fade-in slide-in-from-bottom-4">
-                    <h2 className="text-2xl font-bold mb-6">Create your account</h2>
+                    <h1 className="text-2xl font-bold mb-6">Create your account</h1>
                     <form onSubmit={handleSignup} className="space-y-4">
                         <div>
                             <label className="block text-sm font-bold text-text-muted mb-1">Full Name</label>
@@ -576,8 +593,8 @@ export const OnboardingPage = () => {
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                            {(Object.keys(PLAN_CONFIGS) as PlanType[]).map((planName) => {
-                                const config = PLAN_CONFIGS[planName];
+                            {(Object.keys(planConfigs) as PlanType[]).map((planName) => {
+                                const config = planConfigs[planName];
                                 const costData = calculateCost(planName, config);
                                 const isRecommended = recommendedPlan === planName;
                                 const isSelected = selectedPlan === planName;
@@ -759,7 +776,7 @@ export const OnboardingPage = () => {
                          <button type="button" className="ui-button ui-button-secondary" disabled={loading} onClick={() => { setError(null); setStep(2); }}>Back to organization</button>
                          <button 
                             onClick={() => handlePlanSelection()}
-                            disabled={loading || Boolean(calculateCost(selectedPlan, PLAN_CONFIGS[selectedPlan]).invalid)}
+                            disabled={loading || Boolean(calculateCost(selectedPlan, planConfigs[selectedPlan]).invalid)}
                             className="bg-primary hover:bg-primary-hover text-white font-bold py-3 px-8 rounded-lg transition-colors flex items-center justify-center gap-2"
                         >
                             {loading ? <Loader2 className="animate-spin" /> : (selectedPlan === 'Free' ? 'Start for Free' : selectedPlan === 'Franchise' ? 'Contact sales' : 'Continue to secure checkout')} <ArrowRight size={20} />

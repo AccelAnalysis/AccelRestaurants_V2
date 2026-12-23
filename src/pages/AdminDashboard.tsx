@@ -13,8 +13,8 @@ import { ScreenListView } from '../components/organisms/ScreenListView';
 import { ScreenEditor } from '../components/organisms/ScreenEditor';
 import { DashboardOverview } from '../components/organisms/DashboardOverview';
 import { SubscriptionManager } from '../components/organisms/SubscriptionManager';
-import { DesignerMarketplace } from '../components/organisms/DesignerMarketplace';
-import { JobDetailView } from '../components/organisms/JobDetailView';
+const DesignerMarketplace = lazy(() => import('../components/organisms/DesignerMarketplace').then(m => ({ default: m.DesignerMarketplace })));
+const JobDetailView = lazy(() => import('../components/organisms/JobDetailView').then(m => ({ default: m.JobDetailView })));
 import { MyAccountView } from '../components/organisms/settings/MyAccountView';
 import { OrganizationView } from '../components/organisms/settings/OrganizationView';
 import { HelpPage } from './HelpPage';
@@ -23,7 +23,7 @@ import { ArticleView } from './ArticleView';
 import { MasterDashboard } from './MasterDashboard';
 import { QRAnalyticsView } from '../components/organisms/QRAnalyticsView';
 import { LocationsPage } from './LocationsPage';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 
 import { useAuthStore } from '../store/useAuthStore';
 import { useConfigStore } from '../store/useConfigStore';
@@ -94,8 +94,8 @@ export const AdminDashboard = () => {
           <Route path="/master-dashboard" element={<MasterDashboard />} />
           <Route path="/analytics/*" element={<QRAnalyticsView />} />
           
-          <Route path="/designers" element={DESIGN_SERVICES_ENABLED ? <div className="p-4 sm:p-8"><DesignerMarketplace /></div> : <Navigate to="/admin" replace />} />
-          <Route path="/designers/jobs/:jobId" element={DESIGN_SERVICES_ENABLED ? <div className="p-4 sm:p-8"><JobDetailView /></div> : <Navigate to="/admin" replace />} />
+          <Route path="/designers" element={DESIGN_SERVICES_ENABLED ? <Suspense fallback={<div className="p-8">Loading…</div>}><div className="p-4 sm:p-8"><DesignerMarketplace /></div></Suspense> : <Navigate to="/admin" replace />} />
+          <Route path="/designers/jobs/:jobId" element={DESIGN_SERVICES_ENABLED ? <Suspense fallback={<div className="p-8">Loading…</div>}><div className="p-4 sm:p-8"><JobDetailView /></div></Suspense> : <Navigate to="/admin" replace />} />
 
           <Route path="/subscription" element={<SubscriptionManager />} />
           <Route path="/help" element={<HelpPage />} />
@@ -130,9 +130,11 @@ export const AdminDashboard = () => {
               <Routes>
                 <Route path="my-account" element={<MyAccountView />} />
                 <Route path="organization" element={<OrganizationView />} />
+                <Route path="*" element={<Navigate to="/admin/settings/my-account" replace />} />
               </Routes>
             </div>
           } />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
     </AdminShell>
   );

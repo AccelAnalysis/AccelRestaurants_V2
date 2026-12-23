@@ -2,11 +2,12 @@ import { CinematicPlanBenefits } from '../components/cinematic/CinematicPlanBene
 import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, X, ChevronDown, ChevronUp } from 'lucide-react';
-import { PLAN_CONFIGS } from '../lib/plans';
+import { useConfigStore } from '../store/useConfigStore';
 import type { PlanType, PlanLimits } from '../lib/plans';
 
 export const PricingPage = () => {
   const navigate = useNavigate();
+  const planConfigs = useConfigStore((state) => state.planConfigs);
   const [screens, setScreens] = useState(1);
   const [seats, setSeats] = useState(1);
 
@@ -64,20 +65,20 @@ export const PricingPage = () => {
     // Actually Growth supports up to 25 screens via add-ons. 
     // Let's check cost efficiency.
     
-    const growthCost = calculateCost('Growth', PLAN_CONFIGS['Growth']).total;
-    const enterpriseCost = calculateCost('Enterprise', PLAN_CONFIGS['Enterprise']).total;
+    const growthCost = calculateCost('Growth', planConfigs['Growth']).total;
+    const enterpriseCost = calculateCost('Enterprise', planConfigs['Enterprise']).total;
     
     if (growthCost > -1 && enterpriseCost > -1 && enterpriseCost < growthCost) return 'Enterprise';
     if (screens > 1 || seats > 1) return 'Growth'; // Actually Basic supports add-ons too
     
     // Check Basic vs Growth
-    const basicCost = calculateCost('Basic', PLAN_CONFIGS['Basic']).total;
+    const basicCost = calculateCost('Basic', planConfigs['Basic']).total;
     if (basicCost > -1 && growthCost > -1 && growthCost < basicCost) return 'Growth';
     
     if (screens > 1 || seats > 1) return 'Basic';
 
     return 'Free';
-  }, [screens, seats, calculateCost]);
+  }, [screens, seats, calculateCost, planConfigs]);
 
 
   return (
@@ -159,8 +160,8 @@ export const PricingPage = () => {
 
         {/* Plan Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
-          {(Object.keys(PLAN_CONFIGS) as PlanType[]).map((planName) => {
-            const config = PLAN_CONFIGS[planName];
+          {(Object.keys(planConfigs) as PlanType[]).map((planName) => {
+            const config = planConfigs[planName];
             const costData = calculateCost(planName, config);
             const isRecommended = recommendedPlan === planName;
             const isInvalid = Boolean(costData.invalid);
