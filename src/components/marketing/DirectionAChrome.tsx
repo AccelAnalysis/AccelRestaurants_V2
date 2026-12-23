@@ -42,7 +42,7 @@ const MEGA_MENUS: Record<MegaKey, MegaConfig> = {
       {
         title: 'Smart TV & signage hardware',
         desc: 'Pair any Smart TV, media stick, tablet, or commercial panel from the browser.',
-        to: '/display',
+        to: '/#hardware',
       },
     ],
   },

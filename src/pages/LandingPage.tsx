@@ -10,6 +10,7 @@ const CAPABILITIES = [
     detail: 'Transition automatically between breakfast, lunch, dinner, and weekend specials without touching a TV remote.',
   },
   {
+    id: 'hardware',
     title: 'Browser-native screen activation',
     detail: 'Open displays.accelanalysis.com/display on any Smart TV, Fire Stick, or commercial monitor and pair in seconds.',
   },
@@ -61,6 +62,9 @@ export const LandingPage = () => {
     const timer = window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
+    // Drop the #hash from the URL bar so a refresh lands at the top of the hero,
+    // not back down at the last clicked section.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     return () => window.clearTimeout(timer);
   }, [location.hash, location.key]);
 
@@ -216,7 +220,9 @@ export const LandingPage = () => {
               {CAPABILITIES.map((item) => (
                 <article
                   key={item.title}
+                  id={item.id}
                   className="py-7 dd-rule-top"
+                  style={item.id ? { scrollMarginTop: 'var(--aa-header-h)' } : undefined}
                 >
                   <h3
                     className="m-0 font-semibold"
