@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { useConfigStore } from '../store/useConfigStore';
@@ -48,6 +49,38 @@ const mergePlanConfigs = (raw: Partial<Record<PlanType, Partial<PlanLimits>>> | 
 export const LandingPage = () => {
   const rawPlanConfigs = useConfigStore((state) => state.planConfigs);
   const planConfigs = mergePlanConfigs(rawPlanConfigs);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isMuted, setIsMuted] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = (matches: boolean) => {
+      setReducedMotion(matches);
+      const vid = videoRef.current;
+      if (!vid) return;
+      if (matches) {
+        vid.pause();
+      } else {
+        vid.play().catch(() => {});
+      }
+    };
+    apply(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => apply(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const toggleAudio = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const nextMuted = !isMuted;
+    vid.muted = nextMuted;
+    setIsMuted(nextMuted);
+    if (!nextMuted && vid.paused) {
+      vid.play().catch(() => {});
+    }
+  };
 
   return (
     <div className="dd-marketing">
@@ -125,12 +158,46 @@ export const LandingPage = () => {
                 Replace static prints and USB sticks with a calm, dependable publishing desk made for multi-screen hospitality teams.
               </p>
               <div className="pt-2">
-                <img
-                  src="/editorial/dd-editorial-screens.jpg"
-                  alt="Mounted digital display screens inside a sunlit hospitality dining room"
-                  className="w-full h-auto block object-cover"
-                  style={{ aspectRatio: '4 / 3' }}
-                />
+                <div
+                  className="relative w-full overflow-hidden"
+                  style={{
+                    aspectRatio: '16 / 9',
+                    borderRadius: 0,
+                    background: 'var(--aa-obsidian)',
+                  }}
+                >
+                  <video
+                    ref={videoRef}
+                    src="/media/accel-digitaldisplays-promo.mp4"
+                    poster="/media/promo-poster.jpg"
+                    autoPlay={!reducedMotion}
+                    muted={isMuted}
+                    loop
+                    playsInline
+                    preload="metadata"
+                    aria-label="Accel DigitalDisplays product overview video"
+                    className="w-full h-full block object-cover"
+                    style={{ borderRadius: 0 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={toggleAudio}
+                    aria-label={isMuted ? 'Unmute promo video' : 'Mute promo video'}
+                    aria-pressed={!isMuted}
+                    className="absolute bottom-3 right-3 text-xs font-medium tracking-wide transition-colors"
+                    style={{
+                      borderRadius: 0,
+                      padding: '6px 12px',
+                      background: 'rgba(7, 11, 20, 0.72)',
+                      color: '#FFFFFF',
+                      border: '1px solid rgba(255, 255, 255, 0.28)',
+                      backdropFilter: 'blur(6px)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isMuted ? 'Sound on' : 'Mute'}
+                  </button>
+                </div>
               </div>
             </div>
 
