@@ -649,10 +649,10 @@ export const OnboardingPage = () => {
                                                 {planName === 'Franchise' ? 'Custom screen count' : <><strong>{planName === 'Enterprise' ? '25+' : config.screens === -1 ? 'Custom' : config.screens}</strong> Screen{config.screens !== 1 ? 's' : ''} Included</>}
                                             </FeatureItem>
                                             <FeatureItem check={true}>
-                                                <strong>{config.seats === -1 ? 'Unlimited' : config.seats}</strong> Seat{config.seats !== 1 ? 's' : ''} Included
+                                                {planName === 'Franchise' ? 'Custom seat count' : <><strong>{config.seats}</strong> Seat{config.seats !== 1 ? 's' : ''} Included</>}
                                             </FeatureItem>
                                             <FeatureItem check={true}>
-                                                {config.deploymentDurationLimit ? '5-min Deployment Limit' : 'Unlimited Deployment'}
+                                                {config.deploymentDurationLimit ? '5-min Deployment Limit' : 'Continuous 24/7 Live Playback'}
                                             </FeatureItem>
                                             <FeatureItem check={true}>
                                                 {config.allowedTiles.length < 15 ? 'Basic Tiles Only' : config.allowedTiles.length < 35 ? 'Advanced Tiles' : 'All Tiles'}
