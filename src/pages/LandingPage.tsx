@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { useConfigStore } from '../store/useConfigStore';
-import { PLAN_CONFIGS, type PlanType, type PlanLimits } from '../lib/plans';
+import { PLAN_CONFIGS, formatPlanScreensLabel, type PlanType, type PlanLimits } from '../lib/plans';
 
 const CAPABILITIES = [
   {
@@ -282,7 +282,7 @@ export const LandingPage = () => {
                       {cfg.description}
                     </p>
                     <p className="m-0 text-sm font-medium dd-tabular" style={{ color: 'var(--aa-ink)' }}>
-                      {cfg.screens === -1 ? 'Unlimited screens' : `${cfg.screens} ${cfg.screens === 1 ? 'screen' : 'screens'} included`} · {cfg.seats === -1 ? 'Custom seats' : `${cfg.seats} ${cfg.seats === 1 ? 'seat' : 'seats'}`}
+                      {formatPlanScreensLabel(planName, cfg.screens)} · {cfg.seats === -1 ? 'Custom seats' : `${cfg.seats} ${cfg.seats === 1 ? 'seat' : 'seats'}`}
                     </p>
                   </div>
                   <div className="pt-2">

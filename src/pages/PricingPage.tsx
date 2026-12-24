@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useConfigStore } from '../store/useConfigStore';
-import { PLAN_CONFIGS, type PlanType, type PlanLimits } from '../lib/plans';
+import { PLAN_CONFIGS, formatPlanScreensLabel, type PlanType, type PlanLimits } from '../lib/plans';
 import { DirectionAHeader, DirectionAFooter } from '../components/marketing/DirectionAChrome';
 import { CinematicPlanBenefits } from '../components/cinematic/CinematicPlanBenefits';
 
@@ -231,7 +231,7 @@ export const PricingPage = () => {
 
                     <ul className="space-y-2 text-sm list-none p-0 m-0 pt-4 dd-rule-top" style={{ color: 'var(--aa-muted)' }}>
                       <li className="dd-tabular">
-                        {cfg.screens === -1 ? 'Unlimited screens' : `${cfg.screens} ${cfg.screens === 1 ? 'screen' : 'screens'} included`}
+                        {formatPlanScreensLabel(planName, cfg.screens)}
                       </li>
                       <li className="dd-tabular">
                         {cfg.seats === -1 ? 'Custom team seats' : `${cfg.seats} ${cfg.seats === 1 ? 'seat' : 'seats'} included`}
