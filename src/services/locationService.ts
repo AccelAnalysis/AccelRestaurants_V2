@@ -3,6 +3,7 @@ import {
   getDocs, 
   doc, 
   getDoc, 
+  onSnapshot,
   addDoc, 
   updateDoc, 
   deleteDoc, 
@@ -55,6 +56,27 @@ export const LocationService = {
       console.error('Error fetching location:', error);
       throw new Error('Failed to load location.');
     }
+  },
+
+  /**
+   * Subscribe to real-time updates for a single location (used by TV players
+   * so audioLeaderScreenId / scheduledJingle updates take effect without reload).
+   */
+  subscribeToLocation: (
+    orgId: string,
+    locationId: string,
+    callback: (location: Location | null) => void
+  ): (() => void) => {
+    const docRef = doc(db, 'organizations', orgId, 'locations', locationId);
+    return onSnapshot(
+      docRef,
+      docSnap => {
+        callback(docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as Location) : null);
+      },
+      error => {
+        console.error('Error subscribing to location:', error);
+      }
+    );
   },
 
   /**

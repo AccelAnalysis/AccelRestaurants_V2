@@ -113,11 +113,41 @@ service cloud.firestore {
 
       allow delete: if isSuperAdmin() || (request.auth != null && resource.data.ownerId == request.auth.uid);
 
+      function isValidLocationAudioConfig(orgId) {
+        let cfg = request.resource.data.get('audioConfig', null);
+        return cfg == null || (
+          cfg is map &&
+          (cfg.get('audioLeaderScreenId', null) == null || cfg.audioLeaderScreenId is string) &&
+          (
+            cfg.get('scheduledJingle', null) == null || (
+              cfg.scheduledJingle is map &&
+              cfg.scheduledJingle.get('enabled', false) is bool &&
+              cfg.scheduledJingle.get('timeOfDay', '11:00') is string &&
+              cfg.scheduledJingle.get('timeOfDay', '11:00').matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+              cfg.scheduledJingle.get('volume', 80) is number &&
+              cfg.scheduledJingle.get('volume', 80) >= 0 &&
+              cfg.scheduledJingle.get('volume', 80) <= 100 &&
+              (
+                cfg.scheduledJingle.get('storagePath', '') == '' ||
+                (
+                  cfg.scheduledJingle.storagePath is string &&
+                  (
+                    cfg.scheduledJingle.storagePath.matches('^organizations/' + orgId + '/.*') ||
+                    cfg.scheduledJingle.storagePath.matches('^' + orgId + '/.*')
+                  )
+                )
+              )
+            )
+          )
+        );
+      }
+
       // Locations Subcollection (Public get for Player)
       match /locations/{locationId} {
         allow get: if true;
         allow list: if isOrgMember(orgId) || isSuperAdmin();
-        allow write: if isOrgAdmin(orgId);
+        allow create, update: if isOrgAdmin(orgId) && isValidLocationAudioConfig(orgId);
+        allow delete: if isOrgAdmin(orgId);
       }
 
       // Location Groups Subcollection (Public get for Player logic)

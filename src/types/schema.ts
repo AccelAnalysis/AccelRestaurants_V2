@@ -208,6 +208,17 @@ export interface ScreenAudioConfig {
   quietHours?: MediaSchedule;
 }
 
+export interface ScheduledJingleConfig {
+  enabled: boolean; // Strictly opt-in; defaults to false
+  mediaUrl: string; // Org-scoped Firebase Storage download URL
+  storagePath?: string; // e.g., organizations/{orgId}/audio/jingles/...
+  trackName?: string;
+  timeOfDay: string; // HH:mm in location local IANA timezone, e.g. "11:00"
+  timezone?: string; // Optional IANA override; falls back to location.timezone
+  daysOfWeek: number[]; // 0-6 (Sunday-Saturday)
+  volume: number; // 0-100
+}
+
 export interface LocationAudioConfig {
   mediaUrl?: string; // Firebase Storage download URL
   storagePath?: string;
@@ -217,6 +228,10 @@ export interface LocationAudioConfig {
   loop: boolean;
   excludedScreenIds: string[];
   schedule?: AudioSchedule[];
+  /** Single designated Audio Leader screen ID per location (prevents multi-TV echo). */
+  audioLeaderScreenId?: string | null;
+  /** Opt-in player-side daily single-play scheduled jingle config. */
+  scheduledJingle?: ScheduledJingleConfig;
 }
 
 // --- Sub-collection: locations/{locationId} ---

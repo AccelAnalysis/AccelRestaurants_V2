@@ -36,6 +36,29 @@ export const StorageService = {
   },
 
   /**
+   * Upload a file to Firebase Storage and return both download URL and full storagePath.
+   */
+  uploadFileWithMetadata: async (
+    file: File,
+    path: string
+  ): Promise<{ url: string; fullPath: string; name: string }> => {
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storageRef = ref(storage, `${path}${Date.now()}_${safeName}`);
+      const uploadTask = await uploadBytesResumable(storageRef, file);
+      const url = await getDownloadURL(uploadTask.ref);
+      return {
+        url,
+        fullPath: uploadTask.ref.fullPath,
+        name: file.name,
+      };
+    } catch (error) {
+      console.error('Storage upload failed:', error);
+      throw new Error('Failed to upload file.');
+    }
+  },
+
+  /**
    * List all files in a specific directory
    * @param path The directory path to list
    * @returns Promise resolving to an array of StorageFile objects

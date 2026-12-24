@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { LocationService } from '../../services/locationService';
@@ -8,7 +8,12 @@ import { StorageService, type StorageFile } from '../../services/storageService'
 import { STORAGE_PATHS } from '../../lib/constants';
 import { AudioScheduleModal } from './AudioScheduleModal';
 import { useLocationPermissions } from '../../hooks/useLocationPermissions';
-import type { Location, AppScreen, AudioSchedule } from '../../types/schema';
+import type { Location, AppScreen, AudioSchedule, ScheduledJingleConfig } from '../../types/schema';
+import {
+  DEFAULT_SCHEDULED_JINGLE_CONFIG,
+  normalizeScheduledJingleConfig,
+  resolveJingleTimezone,
+} from '../../lib/scheduledJingle';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -22,7 +27,9 @@ import {
   Trash2,
   Edit2,
   Wifi,
-  WifiOff
+  WifiOff,
+  Upload,
+  Check,
 } from 'lucide-react';
 
 type TabType = 'overview' | 'screens' | 'audio';
@@ -58,6 +65,17 @@ export const LocationDetailView = () => {
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [excludedScreenIds, setExcludedScreenIds] = useState<string[]>([]);
   const [schedules, setSchedules] = useState<AudioSchedule[]>([]);
+
+  // Daily Scheduled Jingle (opt-in, single Audio Leader per location)
+  const [audioLeaderScreenId, setAudioLeaderScreenId] = useState<string>('');
+  const [jingleConfig, setJingleConfig] = useState<ScheduledJingleConfig>({
+    ...DEFAULT_SCHEDULED_JINGLE_CONFIG,
+  });
+  const [jingleFiles, setJingleFiles] = useState<StorageFile[]>([]);
+  const [uploadingJingle, setUploadingJingle] = useState(false);
+  const [savingJingle, setSavingJingle] = useState(false);
+  const [jingleFeedback, setJingleFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const jingleFileInputRef = useRef<HTMLInputElement | null>(null);
   
   // Schedule modal state
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -71,12 +89,18 @@ export const LocationDetailView = () => {
     
     try {
       setLoading(true);
-      const [locationData, screensData, filesData] = await Promise.all([
+      const [locationData, screensData, filesData, jingleFilesData] = await Promise.all([
         LocationService.getLocation(organization.id, locationId),
         ScreenService.getScreens(organization.id),
-        StorageService.listFiles(STORAGE_PATHS.ORGANIZATION_ASSETS(organization.id))
+        StorageService.listFiles(STORAGE_PATHS.ORGANIZATION_ASSETS(organization.id)).catch(() => [] as StorageFile[]),
+        StorageService.listFiles(STORAGE_PATHS.ORGANIZATION_AUDIO_JINGLES(organization.id)).catch(() => [] as StorageFile[]),
       ]);
-      setMediaFiles(filesData.filter(file => file.contentType?.startsWith('audio/') || file.contentType?.startsWith('video/')));
+      const orgAudioAssets = filesData.filter(file => file.contentType?.startsWith('audio/') || file.contentType?.startsWith('video/'));
+      setMediaFiles(orgAudioAssets);
+      setJingleFiles([
+        ...jingleFilesData.filter(file => file.contentType?.startsWith('audio/') || file.name.toLowerCase().endsWith('.mp3')),
+        ...filesData.filter(file => file.contentType?.startsWith('audio/') || file.name.toLowerCase().endsWith('.mp3')),
+      ]);
 
       if (locationData) {
         setLocation(locationData);
@@ -94,6 +118,18 @@ export const LocationDetailView = () => {
           setAudioPlaying(locationData.audioConfig.isPlaying || false);
           setExcludedScreenIds(locationData.audioConfig.excludedScreenIds || []);
           setSchedules(locationData.audioConfig.schedule || []);
+          setAudioLeaderScreenId(locationData.audioConfig.audioLeaderScreenId || '');
+          const normalized = normalizeScheduledJingleConfig(locationData.audioConfig.scheduledJingle);
+          setJingleConfig({
+            ...normalized,
+            timezone: resolveJingleTimezone(normalized, locationData.timezone),
+          });
+        } else {
+          setAudioLeaderScreenId('');
+          setJingleConfig({
+            ...DEFAULT_SCHEDULED_JINGLE_CONFIG,
+            timezone: resolveJingleTimezone(undefined, locationData.timezone),
+          });
         }
       }
 
@@ -217,6 +253,93 @@ export const LocationDetailView = () => {
     } catch (error) {
       console.error('Error deleting schedule:', error);
       alert('Failed to delete schedule');
+    }
+  };
+
+  const handleUploadJingleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !organization?.id) return;
+
+    if (!file.type.startsWith('audio/') && !file.name.toLowerCase().endsWith('.mp3')) {
+      setJingleFeedback({ type: 'error', message: 'Please select an MP3 or audio file.' });
+      return;
+    }
+
+    try {
+      setUploadingJingle(true);
+      setJingleFeedback(null);
+      const uploaded = await StorageService.uploadFileWithMetadata(
+        file,
+        STORAGE_PATHS.ORGANIZATION_AUDIO_JINGLES(organization.id)
+      );
+      const newStorageFile: StorageFile = {
+        name: uploaded.name,
+        url: uploaded.url,
+        fullPath: uploaded.fullPath,
+        size: file.size,
+        contentType: file.type || 'audio/mpeg',
+        timeCreated: new Date().toISOString(),
+      };
+      setJingleFiles(prev => [newStorageFile, ...prev.filter(item => item.fullPath !== uploaded.fullPath)]);
+      setJingleConfig(prev => ({
+        ...prev,
+        mediaUrl: uploaded.url,
+        storagePath: uploaded.fullPath,
+        trackName: uploaded.name,
+      }));
+      setJingleFeedback({ type: 'success', message: `Uploaded ${uploaded.name}` });
+    } catch (error) {
+      console.error('Error uploading jingle MP3:', error);
+      setJingleFeedback({ type: 'error', message: 'Failed to upload audio file.' });
+    } finally {
+      setUploadingJingle(false);
+    }
+  };
+
+  const handleToggleJingleDay = (day: number) => {
+    setJingleConfig(prev => {
+      const exists = prev.daysOfWeek.includes(day);
+      const nextDays = exists
+        ? prev.daysOfWeek.filter(d => d !== day)
+        : [...prev.daysOfWeek, day].sort((a, b) => a - b);
+      return {
+        ...prev,
+        daysOfWeek: nextDays.length > 0 ? nextDays : prev.daysOfWeek,
+      };
+    });
+  };
+
+  const handleSaveScheduledJingle = async () => {
+    if (!organization?.id || !locationId) return;
+
+    if (jingleConfig.enabled) {
+      if (!audioLeaderScreenId) {
+        setJingleFeedback({ type: 'error', message: 'Select an Audio Leader screen before enabling.' });
+        return;
+      }
+      if (!jingleConfig.mediaUrl) {
+        setJingleFeedback({ type: 'error', message: 'Select or upload an audio track before enabling.' });
+        return;
+      }
+    }
+
+    try {
+      setSavingJingle(true);
+      setJingleFeedback(null);
+      await AudioService.saveScheduledJingleConfig(
+        organization.id,
+        locationId,
+        audioLeaderScreenId || null,
+        jingleConfig
+      );
+      setJingleFeedback({ type: 'success', message: 'Saved' });
+      await fetchData();
+    } catch (error) {
+      console.error('Error saving scheduled jingle:', error);
+      setJingleFeedback({ type: 'error', message: 'Failed to save scheduled jingle settings.' });
+    } finally {
+      setSavingJingle(false);
     }
   };
 
@@ -478,6 +601,12 @@ export const LocationDetailView = () => {
                             Offline
                           </div>
                         )}
+                        {audioLeaderScreenId === screen.id && (
+                          <div className="flex items-center gap-1 text-xs font-medium text-primary">
+                            <Volume2 size={12} />
+                            Audio Leader
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -516,6 +645,192 @@ export const LocationDetailView = () => {
 
       {activeTab === 'audio' && (
         <div className="max-w-3xl space-y-6">
+          {/* Daily Scheduled Jingle (Opt-in, Single Audio Leader) */}
+          <div className="bg-surface border border-surface-highlight rounded-xl p-6 space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-text">Daily Scheduled Jingle</h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Plays once daily on the designated Audio Leader screen
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={jingleConfig.enabled}
+                aria-label="Enable Daily Scheduled Jingle"
+                disabled={!permissions.canControlAudio}
+                onClick={() => setJingleConfig(prev => ({ ...prev, enabled: !prev.enabled }))}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+                  jingleConfig.enabled ? 'bg-primary' : 'bg-surface-highlight'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    jingleConfig.enabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">Audio Leader Screen</label>
+                <select
+                  value={audioLeaderScreenId}
+                  onChange={(e) => setAudioLeaderScreenId(e.target.value)}
+                  disabled={!permissions.canControlAudio}
+                  className="w-full bg-background border border-surface-highlight rounded-lg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50"
+                >
+                  <option value="">None</option>
+                  {screens.map(screen => (
+                    <option key={screen.id} value={screen.id}>
+                      {screen.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">Local Time</label>
+                <input
+                  type="time"
+                  value={jingleConfig.timeOfDay}
+                  onChange={(e) => setJingleConfig(prev => ({ ...prev, timeOfDay: e.target.value }))}
+                  disabled={!permissions.canControlAudio}
+                  className="w-full bg-background border border-surface-highlight rounded-lg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">Audio Track</label>
+                <div className="flex gap-2">
+                  <select
+                    value={jingleConfig.mediaUrl}
+                    onChange={(e) => {
+                      const selected = jingleFiles.find(file => file.url === e.target.value);
+                      setJingleConfig(prev => ({
+                        ...prev,
+                        mediaUrl: e.target.value,
+                        storagePath: selected?.fullPath || '',
+                        trackName: selected?.name || '',
+                      }));
+                    }}
+                    disabled={!permissions.canControlAudio}
+                    className="flex-1 min-w-0 bg-background border border-surface-highlight rounded-lg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50"
+                  >
+                    <option value="">Select MP3 track...</option>
+                    {jingleFiles.map(file => (
+                      <option key={file.fullPath} value={file.url}>
+                        {file.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    ref={jingleFileInputRef}
+                    type="file"
+                    accept="audio/mpeg,audio/*"
+                    onChange={handleUploadJingleFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={!permissions.canControlAudio || uploadingJingle}
+                    onClick={() => jingleFileInputRef.current?.click()}
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm bg-background border border-surface-highlight hover:border-primary/50 rounded-lg text-text transition-colors disabled:opacity-50 shrink-0"
+                  >
+                    {uploadingJingle ? <Loader size={15} className="animate-spin" /> : <Upload size={15} />}
+                    Upload
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">Timezone</label>
+                <select
+                  value={jingleConfig.timezone || location.timezone || 'America/New_York'}
+                  onChange={(e) => setJingleConfig(prev => ({ ...prev, timezone: e.target.value }))}
+                  disabled={!permissions.canControlAudio}
+                  className="w-full bg-background border border-surface-highlight rounded-lg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50"
+                >
+                  <option value="America/New_York">Eastern (America/New_York)</option>
+                  <option value="America/Chicago">Central (America/Chicago)</option>
+                  <option value="America/Denver">Mountain (America/Denver)</option>
+                  <option value="America/Los_Angeles">Pacific (America/Los_Angeles)</option>
+                  <option value="America/Anchorage">Alaska (America/Anchorage)</option>
+                  <option value="Pacific/Honolulu">Hawaii (Pacific/Honolulu)</option>
+                  <option value="UTC">UTC</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">Days</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, dayIdx) => {
+                    const active = jingleConfig.daysOfWeek.includes(dayIdx);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={!permissions.canControlAudio}
+                        onClick={() => handleToggleJingleDay(dayIdx)}
+                        className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors disabled:opacity-50 ${
+                          active
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-background text-text-muted border-surface-highlight hover:text-text'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-text-muted mb-1.5 block">
+                  Volume: {jingleConfig.volume}%
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={jingleConfig.volume}
+                  onChange={(e) => setJingleConfig(prev => ({ ...prev, volume: Number(e.target.value) }))}
+                  disabled={!permissions.canControlAudio}
+                  className="w-full accent-primary disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between gap-4 border-t border-surface-highlight">
+              <div className="text-sm">
+                {jingleFeedback && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 ${
+                      jingleFeedback.type === 'success' ? 'text-success' : 'text-red-500'
+                    }`}
+                  >
+                    {jingleFeedback.type === 'success' && <Check size={15} />}
+                    {jingleFeedback.message}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveScheduledJingle}
+                disabled={!permissions.canControlAudio || savingJingle}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary hover:bg-primary/90 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {savingJingle ? <Loader size={16} className="animate-spin" /> : <Save size={16} />}
+                Save Jingle Settings
+              </button>
+            </div>
+          </div>
           {/* Audio Controls */}
           <div className="bg-surface border border-surface-highlight rounded-lg p-6">
             <h2 className="text-xl font-bold text-text mb-4">Audio Playback</h2>

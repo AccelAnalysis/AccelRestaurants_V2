@@ -11,6 +11,7 @@ import type {
   AudioSchedule,
   LocationAudioSync,
   LocationAudioConfig,
+  ScheduledJingleConfig,
 } from '../types/schema';
 
 const AUDIO_SYNC_COLLECTION = 'location_audio_sync';
@@ -77,6 +78,36 @@ export const AudioService = {
   ): Promise<void> => {
     const locationRef = doc(db, 'organizations', orgId, 'locations', locationId);
     await updateDoc(locationRef, { audioConfig });
+  },
+
+  /**
+   * Atomically persist the single Audio Leader screen and opt-in daily scheduled jingle
+   * on the location document without disturbing any other location or audio settings.
+   */
+  saveScheduledJingleConfig: async (
+    orgId: string,
+    locationId: string,
+    audioLeaderScreenId: string | null,
+    scheduledJingle: ScheduledJingleConfig
+  ): Promise<void> => {
+    const locationRef = doc(db, 'organizations', orgId, 'locations', locationId);
+    const normalizedLeader = audioLeaderScreenId && audioLeaderScreenId.trim()
+      ? audioLeaderScreenId.trim()
+      : null;
+
+    await updateDoc(locationRef, {
+      'audioConfig.audioLeaderScreenId': normalizedLeader,
+      'audioConfig.scheduledJingle': {
+        enabled: Boolean(scheduledJingle.enabled),
+        mediaUrl: scheduledJingle.mediaUrl.trim(),
+        storagePath: scheduledJingle.storagePath?.trim() || '',
+        trackName: scheduledJingle.trackName?.trim() || '',
+        timeOfDay: scheduledJingle.timeOfDay.trim(),
+        timezone: scheduledJingle.timezone?.trim() || '',
+        daysOfWeek: Array.from(new Set(scheduledJingle.daysOfWeek)).sort((a, b) => a - b),
+        volume: Math.max(0, Math.min(100, Number(scheduledJingle.volume) || 0)),
+      },
+    });
   },
 
   /** Update live output volume and its durable venue setting. */

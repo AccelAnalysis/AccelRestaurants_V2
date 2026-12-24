@@ -11,6 +11,13 @@ import {
   isScheduleActive,
   normalizeScreenAudioConfig,
 } from '../../lib/audioExperience';
+import {
+  isAudioLeaderForLocation,
+  JinglePlaybackLedger,
+  playScheduledJingleOnce,
+  shouldTriggerScheduledJingle,
+  type ScheduledJingleDiagnostics,
+} from '../../lib/scheduledJingle';
 
 interface GlobalMediaPlaneProps {
   screen: AppScreen;
@@ -164,6 +171,112 @@ const buildScreenTracks = (screen: AppScreen): GlobalMediaTrack[] => {
   }];
 };
 
+const JINGLE_POLL_INTERVAL_MS = 5000;
+
+declare global {
+  interface Window {
+    __ACCEL_SCHEDULED_JINGLE_STATUS__?: ScheduledJingleDiagnostics;
+  }
+}
+
+const publishJingleDiagnostics = (diagnostics: ScheduledJingleDiagnostics) => {
+  if (typeof window !== 'undefined') {
+    window.__ACCEL_SCHEDULED_JINGLE_STATUS__ = diagnostics;
+  }
+};
+
+const ScheduledJinglePlane = ({ screen, location }: GlobalMediaPlaneProps) => {
+  const ledgerRef = useRef<JinglePlaybackLedger | null>(null);
+  const activeCleanupRef = useRef<(() => void) | null>(null);
+
+  const isLeader = isAudioLeaderForLocation(screen.id, location);
+  const isEnabled = Boolean(location?.audioConfig?.scheduledJingle?.enabled);
+
+  useEffect(() => {
+    if (!ledgerRef.current) {
+      ledgerRef.current = new JinglePlaybackLedger();
+    }
+
+    const baseDiagnostics: ScheduledJingleDiagnostics = {
+      locationId: location?.id || '',
+      screenId: screen.id,
+      isLeader,
+      enabled: isEnabled,
+      lastStatus: 'idle',
+    };
+    publishJingleDiagnostics(baseDiagnostics);
+
+    // Strictly opt-in and single Audio Leader: non-leader or disabled screens do nothing.
+    if (!location || !isEnabled || !isLeader) {
+      return;
+    }
+
+    let disposed = false;
+
+    const evaluate = () => {
+      if (disposed || !ledgerRef.current) return;
+      const now = new Date();
+      const decision = shouldTriggerScheduledJingle({
+        now,
+        screenId: screen.id,
+        location,
+        ledger: ledgerRef.current,
+      });
+
+      if (!decision.shouldPlay) return;
+
+      // Mark played immediately before async playback so ticks/re-renders never double-play.
+      ledgerRef.current.markPlayed(decision.runKey, now);
+
+      // Tear down any previous jingle element defensively before starting.
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = null;
+
+      void playScheduledJingleOnce({
+        sourceId: `jingle:${location.id}:${screen.id}:${decision.runKey}`,
+        url: decision.jingle.mediaUrl,
+        volume: decision.jingle.volume,
+        coordinator: audioExperienceCoordinator,
+        onStatusChange: (status, errorMessage) => {
+          if (status === 'autoplay_blocked') {
+            console.warn('Scheduled jingle autoplay was blocked by browser/kiosk policy', errorMessage);
+          } else if (status === 'error') {
+            console.warn('Scheduled jingle playback error (signage unaffected)', errorMessage);
+          }
+          publishJingleDiagnostics({
+            locationId: location.id,
+            screenId: screen.id,
+            isLeader: true,
+            enabled: true,
+            lastRunKey: decision.runKey,
+            lastTriggeredAt: now.toISOString(),
+            lastStatus: status,
+            lastError: errorMessage,
+          });
+        },
+      }).then(({ cleanup }) => {
+        if (disposed) {
+          cleanup();
+        } else {
+          activeCleanupRef.current = cleanup;
+        }
+      });
+    };
+
+    evaluate();
+    const interval = setInterval(evaluate, JINGLE_POLL_INTERVAL_MS);
+
+    return () => {
+      disposed = true;
+      clearInterval(interval);
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = null;
+    };
+  }, [screen.id, location, isLeader, isEnabled]);
+
+  return null;
+};
+
 export const GlobalMediaPlane = ({ screen, location }: GlobalMediaPlaneProps) => {
   const config = useMemo(() => normalizeScreenAudioConfig(screen.audioConfig), [screen.audioConfig]);
   const [clock, setClock] = useState(() => new Date());
@@ -244,6 +357,9 @@ export const GlobalMediaPlane = ({ screen, location }: GlobalMediaPlaneProps) =>
 
   return (
     <>
+      {/* Opt-in, single Audio Leader daily scheduled jingle (runs player-side). */}
+      <ScheduledJinglePlane screen={screen} location={location} />
+
       {/* Venue-wide synchronized audio from Firestore location_audio_sync. */}
       {venueUrl && (
         <PersistentMediaSource

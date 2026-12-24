@@ -272,6 +272,17 @@ export const PlayerScreen = () => {
     };
   }, [screenId]);
 
+  // Real-time location subscription so Audio Leader & scheduled jingle changes
+  // reach running TV players immediately without reloading or interrupting slides.
+  useEffect(() => {
+    if (!screen?.orgId || !screen?.locationId) return;
+    return LocationService.subscribeToLocation(screen.orgId, screen.locationId, updatedLocation => {
+      if (updatedLocation) {
+        setLocation(updatedLocation);
+      }
+    });
+  }, [screen?.orgId, screen?.locationId]);
+
   // Fetch Required Menus based on Slides
   useEffect(() => {
     const fetchMenus = async () => {
