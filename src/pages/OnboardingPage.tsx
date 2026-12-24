@@ -646,7 +646,7 @@ export const OnboardingPage = () => {
 
                                         <div className="flex-1 space-y-4 mb-8">
                                             <FeatureItem check={true}>
-                                                <strong>{config.screens === -1 ? 'Unlimited' : config.screens}</strong> Screen{config.screens !== 1 ? 's' : ''} Included
+                                                <strong>{planName === 'Enterprise' ? '25+' : config.screens === -1 ? 'Unlimited' : config.screens}</strong> Screen{config.screens !== 1 ? 's' : ''} Included
                                             </FeatureItem>
                                             <FeatureItem check={true}>
                                                 <strong>{config.seats === -1 ? 'Unlimited' : config.seats}</strong> Seat{config.seats !== 1 ? 's' : ''} Included

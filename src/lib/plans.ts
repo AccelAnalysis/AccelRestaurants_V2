@@ -138,4 +138,16 @@ export const PLAN_CONFIGS: Record<PlanType, PlanLimits> = {
   }
 };
 
+/**
+ * Marketing copy for a plan's screen allowance on pricing surfaces.
+ * Display only: does not change stored limits or entitlement enforcement.
+ * Live Firestore system/plans stores Enterprise screens as -1, which would
+ * otherwise render as "Unlimited screens".
+ */
+export const formatPlanScreensLabel = (planName: PlanType, screens: number): string => {
+  if (planName === 'Enterprise') return '25+ screens included';
+  if (screens === -1) return 'Unlimited screens';
+  return `${screens} ${screens === 1 ? 'screen' : 'screens'} included`;
+};
+
 export const DEPLOYMENT_DURATION_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
